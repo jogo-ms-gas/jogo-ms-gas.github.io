@@ -3,18 +3,21 @@
   const ctx = canvas.getContext("2d");
 
   let viewScale = 1;
+  let dpr = 1;
 
   function resizeCanvasToWrapper() {
     const wrap = canvas.parentElement;
     if (!wrap || wrap.clientHeight <= 0 || wrap.clientWidth <= 0) return;
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const cssW = wrap.clientWidth;
+    const cssH = wrap.clientHeight;
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
-    // No celular, ajusta a escala para o mapa ficar bem proporcional e legível
-    viewScale = Math.max(0.72, Math.min(1.15, Math.min(w / 720, h / 420)));
+    viewScale = Math.max(0.72, Math.min(1.15, Math.min(cssW / 720, cssH / 420)));
   }
   window.addEventListener("resize", resizeCanvasToWrapper);
   resizeCanvasToWrapper();
@@ -250,15 +253,16 @@
     touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
   }
 
-  // Joystick Virtual (Pointer Events para funcionar em Touch e Mouse)
+  // Joystick Virtual Analógico 360° (Pointer Events para Touch e Mouse)
   let joyPointerId = null;
+  const joyVec = { active: false, x: 0, y: 0 };
+
   function resetJoy() {
     joyPointerId = null;
+    joyVec.active = false;
+    joyVec.x = 0;
+    joyVec.y = 0;
     joyStickEl.style.transform = "translate(0px, 0px)";
-    keys["w"] = false;
-    keys["s"] = false;
-    keys["a"] = false;
-    keys["d"] = false;
   }
 
   joyBaseEl.addEventListener("pointerdown", (e) => {
@@ -284,7 +288,7 @@
     const rect = joyBaseEl.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
+    const maxR = rect.width * 0.4;
     let dx = e.clientX - cx;
     let dy = e.clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -294,11 +298,16 @@
     }
     joyStickEl.style.transform = `translate(${dx}px, ${dy}px)`;
 
-    const dead = 12;
-    keys["a"] = dx < -dead;
-    keys["d"] = dx > dead;
-    keys["w"] = dy < -dead;
-    keys["s"] = dy > dead;
+    const norm = Math.min(1, dist / maxR);
+    if (norm < 0.1) {
+      joyVec.active = false;
+      joyVec.x = 0;
+      joyVec.y = 0;
+    } else {
+      joyVec.active = true;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
   }
 
   // Botão AGIR (simula Espaço)
@@ -634,8 +643,9 @@
 
   function updateCamera() {
     if (!activeLevel) return;
-    const viewW = canvas.width / viewScale;
-    const viewH = canvas.height / viewScale;
+    const totalScale = viewScale * dpr;
+    const viewW = canvas.width / totalScale;
+    const viewH = canvas.height / totalScale;
     camX = Math.max(0, Math.min(Math.max(0, activeLevel.worldW - viewW), player.x - viewW / 2));
     camY = Math.max(0, Math.min(Math.max(0, activeLevel.worldH - viewH), player.y - viewH / 2));
   }
@@ -737,19 +747,26 @@
   function movePlayer(dt) {
     let mx = 0;
     let my = 0;
-    if (keys["w"] || keys["arrowup"]) my -= 1;
-    if (keys["s"] || keys["arrowdown"]) my += 1;
-    if (keys["a"] || keys["arrowleft"]) mx -= 1;
-    if (keys["d"] || keys["arrowright"]) mx += 1;
+    if (joyVec.active) {
+      mx = joyVec.x;
+      my = joyVec.y;
+    } else {
+      if (keys["w"] || keys["arrowup"]) my -= 1;
+      if (keys["s"] || keys["arrowdown"]) my += 1;
+      if (keys["a"] || keys["arrowleft"]) mx -= 1;
+      if (keys["d"] || keys["arrowright"]) mx += 1;
+    }
 
-    player.moving = mx !== 0 || my !== 0;
+    const len = Math.hypot(mx, my);
+    player.moving = len > 0.05;
 
     if (player.moving) {
-      const len = Math.hypot(mx, my);
-      mx /= len;
-      my /= len;
-      if (mx !== 0) player.facing = mx > 0 ? 1 : -1;
-      player.stepPhase += dt * 15;
+      if (len > 1) {
+        mx /= len;
+        my /= len;
+      }
+      if (Math.abs(mx) > 0.05) player.facing = mx > 0 ? 1 : -1;
+      player.stepPhase += dt * 15 * Math.min(1, len);
     }
 
     const nextX = Math.max(24, Math.min(activeLevel.worldW - 24, player.x + mx * player.speed * dt));
@@ -1027,7 +1044,8 @@
               text: "EITA! As 6 TVs estão apitando! Queda de pressão em Campo Grande! Preciso correr pro computador do Supervisório!"
             }
           ]);
-        }
+        },
+        joyVec
       );
       return;
     }
@@ -1044,7 +1062,8 @@
         },
         (msg) => {
           statusHintEl.textContent = msg;
-        }
+        },
+        joyVec
       );
       return;
     }
@@ -1164,6 +1183,8 @@
 
   function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     if (gameState === STATE.CGR || gameState === STATE.DISPATCH) {
       ctx.fillStyle = "#161f30";
@@ -1192,7 +1213,7 @@
     if (!activeLevel) return;
 
     ctx.save();
-    ctx.scale(viewScale, viewScale);
+    ctx.scale(viewScale * dpr, viewScale * dpr);
     ctx.translate(-camX, -camY);
 
     // 1. Terreno urbano contínuo
@@ -1776,7 +1797,8 @@
   }
 
   function drawMinimap() {
-    const mw = Math.min(165, Math.max(105, Math.round(canvas.width * 0.24)));
+    const cssW = canvas.width / dpr;
+    const mw = Math.min(165, Math.max(105, Math.round(cssW * 0.24)));
     const mh = Math.round(mw * 0.6);
     const mx = 10;
     const my = 10;
@@ -1784,6 +1806,7 @@
     const sy = mh / activeLevel.worldH;
 
     ctx.save();
+    ctx.scale(dpr, dpr);
     ctx.fillStyle = "rgba(10, 16, 28, 0.85)";
     ctx.fillRect(mx, my, mw, mh);
     ctx.strokeStyle = "#38bdf8";

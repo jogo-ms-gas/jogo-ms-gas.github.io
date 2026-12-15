@@ -44,23 +44,27 @@ window.CGRScene = {
     return false;
   },
 
-  update(dt, keys, onOpenComputer, setHint, onAlarmTriggered) {
+  update(dt, keys, onOpenComputer, setHint, onAlarmTriggered, joyVec) {
     this.animTime += dt;
 
     let mx = 0;
     let my = 0;
-    if (keys["w"] || keys["arrowup"]) my -= 1;
-    if (keys["s"] || keys["arrowdown"]) my += 1;
-    if (keys["a"] || keys["arrowleft"]) mx -= 1;
-    if (keys["d"] || keys["arrowright"]) mx += 1;
+    if (joyVec && joyVec.active) {
+      mx = joyVec.x;
+      my = joyVec.y;
+    } else {
+      if (keys["w"] || keys["arrowup"]) my -= 1;
+      if (keys["s"] || keys["arrowdown"]) my += 1;
+      if (keys["a"] || keys["arrowleft"]) mx -= 1;
+      if (keys["d"] || keys["arrowright"]) mx += 1;
+    }
 
-    this.moving = mx !== 0 || my !== 0;
+    this.moving = Math.hypot(mx, my) > 0.05;
     if (this.moving) {
       const len = Math.hypot(mx, my);
-      mx /= len;
-      my /= len;
-      if (mx !== 0) this.facing = mx > 0 ? 1 : -1;
-      this.stepPhase += dt * 14;
+      if (len > 1) { mx /= len; my /= len; }
+      if (Math.abs(mx) > 0.05) this.facing = mx > 0 ? 1 : -1;
+      this.stepPhase += dt * 14 * Math.min(1, len);
     }
 
     const speed = 195;

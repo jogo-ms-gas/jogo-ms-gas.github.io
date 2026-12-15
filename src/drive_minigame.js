@@ -103,7 +103,7 @@ window.DriveMinigame = {
     this.rantTimer = 2.8;
   },
 
-  update(dt, keys, onArrive, setHint) {
+  update(dt, keys, onArrive, setHint, joyVec) {
     this.animTime += dt;
     if (this.shakeTimer > 0) this.shakeTimer -= dt;
     if (this.rantTimer > 0) this.rantTimer -= dt;
@@ -122,11 +122,16 @@ window.DriveMinigame = {
     const curCenter = curRoadLeft + this.roadWidth / 2;
 
     let speedMult = 1;
-    if (keys["w"] || keys["arrowup"]) speedMult = 1.32;
-    if (keys["s"] || keys["arrowdown"]) speedMult = 0.72;
-
-    if (keys["a"] || keys["arrowleft"]) this.carX -= 320 * dt;
-    if (keys["d"] || keys["arrowright"]) this.carX += 320 * dt;
+    if (joyVec && joyVec.active) {
+      if (joyVec.y < -0.25) speedMult = 1 + Math.abs(joyVec.y) * 0.35;
+      else if (joyVec.y > 0.25) speedMult = 1 - joyVec.y * 0.28;
+      this.carX += joyVec.x * 340 * dt;
+    } else {
+      if (keys["w"] || keys["arrowup"]) speedMult = 1.32;
+      if (keys["s"] || keys["arrowdown"]) speedMult = 0.72;
+      if (keys["a"] || keys["arrowleft"]) this.carX -= 320 * dt;
+      if (keys["d"] || keys["arrowright"]) this.carX += 320 * dt;
+    }
 
     this.carX = Math.max(curRoadLeft + 34, Math.min(curRoadLeft + this.roadWidth - 34, this.carX));
 
