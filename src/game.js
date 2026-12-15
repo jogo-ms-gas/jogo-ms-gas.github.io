@@ -17,7 +17,11 @@
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    viewScale = Math.max(0.72, Math.min(1.15, Math.min(cssW / 720, cssH / 420)));
+    // Proporção equilibrada tanto em retrato quanto em paisagem
+    const isPortrait = cssH > cssW;
+    viewScale = isPortrait
+      ? Math.max(0.65, Math.min(1.0, cssW / 560))
+      : Math.max(0.75, Math.min(1.1, Math.min(cssW / 900, cssH / 460)));
   }
   window.addEventListener("resize", resizeCanvasToWrapper);
   resizeCanvasToWrapper();
@@ -37,6 +41,7 @@
   const zoneBadgeEl = document.getElementById("zoneBadge");
 
   const touchControlsEl = document.getElementById("touchControls");
+  const joyZoneEl = document.getElementById("joyZone");
   const joyBaseEl = document.getElementById("joyBase");
   const joyStickEl = document.getElementById("joyStick");
   const touchActionBtn = document.getElementById("touchActionBtn");
@@ -253,8 +258,10 @@
     touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
   }
 
-  // Joystick Virtual Analógico 360° (Pointer Events para Touch e Mouse)
+  // Joystick Flutuante Analógico 360° (aparece onde você tocar na metade esquerda!)
   let joyPointerId = null;
+  let joyCenterX = 0;
+  let joyCenterY = 0;
   const joyVec = { active: false, x: 0, y: 0 };
 
   function resetJoy() {
@@ -262,35 +269,46 @@
     joyVec.active = false;
     joyVec.x = 0;
     joyVec.y = 0;
+    joyBaseEl.classList.remove("active");
+    joyBaseEl.style.left = "22px";
+    joyBaseEl.style.bottom = "22px";
+    joyBaseEl.style.top = "auto";
     joyStickEl.style.transform = "translate(0px, 0px)";
   }
 
-  joyBaseEl.addEventListener("pointerdown", (e) => {
+  joyZoneEl.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     joyPointerId = e.pointerId;
-    joyBaseEl.setPointerCapture(e.pointerId);
+    joyZoneEl.setPointerCapture(e.pointerId);
+
+    const zoneRect = joyZoneEl.getBoundingClientRect();
+    const baseSize = joyBaseEl.offsetWidth || 108;
+    joyCenterX = e.clientX;
+    joyCenterY = e.clientY;
+
+    joyBaseEl.style.bottom = "auto";
+    joyBaseEl.style.left = `${e.clientX - zoneRect.left - baseSize / 2}px`;
+    joyBaseEl.style.top = `${e.clientY - zoneRect.top - baseSize / 2}px`;
+    joyBaseEl.classList.add("active");
     handleJoyMove(e);
   });
 
-  joyBaseEl.addEventListener("pointermove", (e) => {
+  joyZoneEl.addEventListener("pointermove", (e) => {
     if (e.pointerId !== joyPointerId) return;
     handleJoyMove(e);
   });
 
-  joyBaseEl.addEventListener("pointerup", (e) => {
+  joyZoneEl.addEventListener("pointerup", (e) => {
     if (e.pointerId === joyPointerId) resetJoy();
   });
-  joyBaseEl.addEventListener("pointercancel", (e) => {
+  joyZoneEl.addEventListener("pointercancel", (e) => {
     if (e.pointerId === joyPointerId) resetJoy();
   });
 
   function handleJoyMove(e) {
-    const rect = joyBaseEl.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.4;
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
+    const maxR = (joyBaseEl.offsetWidth || 108) * 0.42;
+    let dx = e.clientX - joyCenterX;
+    let dy = e.clientY - joyCenterY;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -299,7 +317,7 @@
     joyStickEl.style.transform = `translate(${dx}px, ${dy}px)`;
 
     const norm = Math.min(1, dist / maxR);
-    if (norm < 0.1) {
+    if (norm < 0.08) {
       joyVec.active = false;
       joyVec.x = 0;
       joyVec.y = 0;

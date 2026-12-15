@@ -1330,20 +1330,37 @@ kbd {
   display: none;
 }
 
-.joy-base {
+.joy-zone {
   position: absolute;
-  left: 20px;
-  bottom: 20px;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.55);
-  border: 2px solid rgba(56, 189, 248, 0.65);
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 55%;
   pointer-events: auto;
   touch-action: none;
+}
+
+.joy-base {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
+  opacity: 0.45;
+  transition: opacity 0.12s;
+}
+
+.joy-base.active {
+  opacity: 0.95;
+  background: rgba(15, 23, 42, 0.65);
+  border-color: #38bdf8;
 }
 
 .joy-stick {

@@ -53,10 +53,12 @@
     <main class="canvas-wrapper">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-      <!-- Controles Virtuais Mobile (Joystick + Botão de Ação) -->
+      <!-- Controles Virtuais Mobile (Joystick Flutuante na Esquerda + Botão AGIR) -->
       <div class="touch-controls hidden" id="touchControls">
-        <div class="joy-base" id="joyBase">
-          <div class="joy-stick" id="joyStick"></div>
+        <div class="joy-zone" id="joyZone">
+          <div class="joy-base" id="joyBase">
+            <div class="joy-stick" id="joyStick"></div>
+          </div>
         </div>
         <button class="touch-action-btn" id="touchActionBtn" type="button">AGIR<br><small>ESPAÇO</small></button>
       </div>
