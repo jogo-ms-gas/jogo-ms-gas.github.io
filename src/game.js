@@ -64,6 +64,11 @@
   const soccerBtn = document.getElementById("soccerBtn");
   const botPickerEl = document.getElementById("botPicker");
   const botSelectEl = document.getElementById("botSelect");
+  const botAvatarStrip = document.getElementById("botAvatarStrip");
+  const vsP1Img = document.getElementById("vsP1Img");
+  const vsP1Name = document.getElementById("vsP1Name");
+  const vsP2Img = document.getElementById("vsP2Img");
+  const vsP2Name = document.getElementById("vsP2Name");
   const charSelectorEl = document.getElementById("charSelector");
   const charCards = document.querySelectorAll(".char-card");
 
@@ -145,8 +150,54 @@
       card.classList.add("selected");
       selectedCharKey = card.dataset.char;
       player.name = CHARACTERS[selectedCharKey].name;
+      updateBotPickerUI();
     });
   });
+
+  function updateBotPickerUI() {
+    if (!botSelectEl || !vsP1Img || !vsP2Img) return;
+    const p1 = CHARACTERS[selectedCharKey];
+    if (p1) {
+      vsP1Img.src = p1.src;
+      vsP1Name.textContent = p1.name;
+    }
+    const botVal = botSelectEl.value;
+    if (botVal === "random" || !CHARACTERS[botVal]) {
+      vsP2Img.src = "assets/valdir_sprite.png";
+      vsP2Name.textContent = "🎲 ALEATÓRIO";
+    } else {
+      vsP2Img.src = CHARACTERS[botVal].src;
+      vsP2Name.textContent = CHARACTERS[botVal].name;
+    }
+    if (botAvatarStrip) {
+      botAvatarStrip.querySelectorAll(".bot-chip").forEach((chip) => {
+        chip.classList.toggle("selected", chip.dataset.bot === botVal);
+      });
+    }
+  }
+
+  if (botAvatarStrip && botSelectEl) {
+    const mkChip = (key, label, imgSrc) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bot-chip";
+      btn.dataset.bot = key;
+      btn.innerHTML = imgSrc
+        ? `<img src="${imgSrc}" alt="${label}"><span>${label}</span>`
+        : `<span style="font-size:16px;line-height:26px">🎲</span><span>${label}</span>`;
+      btn.addEventListener("click", () => {
+        botSelectEl.value = key;
+        updateBotPickerUI();
+      });
+      return btn;
+    };
+    botAvatarStrip.appendChild(mkChip("random", "ALEAT.", null));
+    Object.entries(CHARACTERS).forEach(([key, ch]) => {
+      botAvatarStrip.appendChild(mkChip(key, ch.name, ch.src));
+    });
+    botSelectEl.addEventListener("change", updateBotPickerUI);
+    updateBotPickerUI();
+  }
 
   // Textura de terreno urbano (calçada/solo de Campo Grande)
   const groundPattern = (() => {
@@ -379,7 +430,7 @@
     if (joyMouseDown) resetJoy();
   });
 
-  const arcadeExtraInput = { act1: false, act2: false, jump: false };
+  const arcadeExtraInput = { act1: false, act2: false, jump: false, act1Buf: 0, act2Buf: 0, jumpBuf: 0 };
 
   // Botão AGIR / SOCO / CHUTE (Touch nativo + Mouse)
   function pressAction(e) {
@@ -396,6 +447,7 @@
     }
     if (gameState === STATE.FIGHT || gameState === STATE.SOCCER) {
       arcadeExtraInput.act1 = true;
+      arcadeExtraInput.act1Buf = 0.14;
     }
     keys[" "] = true;
   }
@@ -412,12 +464,13 @@
   touchActionBtn.addEventListener("mousedown", pressAction);
   touchActionBtn.addEventListener("mouseup", releaseAction);
 
-  const bindSubBtn = (btn, field) => {
+  const bindSubBtn = (btn, field, bufField) => {
     const down = (e) => {
       if (e) e.preventDefault();
       window.soundFX.ensureContext();
       btn.classList.add("pressed");
       arcadeExtraInput[field] = true;
+      arcadeExtraInput[bufField] = 0.14;
     };
     const up = (e) => {
       if (e) e.preventDefault();
@@ -429,8 +482,8 @@
     btn.addEventListener("mousedown", down);
     btn.addEventListener("mouseup", up);
   };
-  bindSubBtn(touchJumpBtn, "jump");
-  bindSubBtn(touchAct2Btn, "act2");
+  bindSubBtn(touchJumpBtn, "jump", "jumpBuf");
+  bindSubBtn(touchAct2Btn, "act2", "act2Buf");
   overlayBtn.addEventListener("click", (e) => { e.currentTarget.blur(); handleOverlayAction(); });
   quickBtn.addEventListener("click", (e) => {
     e.currentTarget.blur();
@@ -1223,6 +1276,9 @@
     }
 
     if (gameState === STATE.FIGHT) {
+      if (arcadeExtraInput.jumpBuf > 0) arcadeExtraInput.jumpBuf = Math.max(0, arcadeExtraInput.jumpBuf - dt);
+      if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
+      if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
       window.FightMode.update(dt, keys, joyVec, arcadeExtraInput, (won, p1Name, p2Name) => {
         gameState = STATE.VICTORY;
         showOverlay(
@@ -1236,6 +1292,9 @@
     }
 
     if (gameState === STATE.SOCCER) {
+      if (arcadeExtraInput.jumpBuf > 0) arcadeExtraInput.jumpBuf = Math.max(0, arcadeExtraInput.jumpBuf - dt);
+      if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
+      if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
       window.SoccerMode.update(dt, keys, joyVec, arcadeExtraInput, (won, drawMatch, p1, p2) => {
         gameState = STATE.VICTORY;
         showOverlay(

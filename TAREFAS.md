@@ -1,7 +1,7 @@
-# TAREFAS — Operação Gás Seguro & Modos Arcade [v11]
+# TAREFAS — Reforma Arcade (v12)
 
-- [x] **T1:** Criar `src/fight_mode.js` (Modo Luta 1v1 contra Bot, com arena MS Gás, HP, pulo, soco, chute e K.O.).
-- [x] **T2:** Criar `src/soccer_mode.js` (Modo Futebol Cabeçudo 1v1 contra Bot, com física de bola, traves, cabeçote ampliado, placar e cronômetro).
-- [x] **T3:** Adicionar botões dos novos modos, seletor de oponente (`ALEATÓRIO` ou escolha manual) e botões touch extras (`PULAR`, `CHUTE/ESPECIAL`) em `index.html` e `src/style.css`.
-- [x] **T4:** Integrar estados `FIGHT` e `SOCCER` e controles em `src/game.js`.
-- [x] **T5:** Validar sintaxe JS de todos os módulos e publicar no GitHub Pages (`https://jogo-ms-gas.github.io/`).
+- [x] **T1:** Criar seletor visual de oponente (`VOCÊ vs OPONENTE`) em `index.html`, `src/style.css` e `src/game.js`.
+- [x] **T2:** Melhorar controles multi-touch, joystick e buffer de entrada (`PULAR`, `SOCO/CHUTE`, `CHUTE/ALTO`) em `src/game.js`.
+- [x] **T3:** Refazer gráficos, física, animações de soco/chute/voadora, IA e caixas HQ cômicas em `src/fight_mode.js`.
+- [x] **T4:** Refazer estádio, física completa de bola/trave/cabeça/chuteira, rastro e caixas HQ cômicas em `src/soccer_mode.js`.
+- [x] **T5:** Validar sintaxe JS, testar localmente e publicar no GitHub Pages (`https://jogo-ms-gas.github.io/`).

@@ -1,19 +1,41 @@
-// Modo Arcade 1: Luta 1v1 contra Bot (Arena Pátio MS Gás)
+// Modo Arcade 1: Luta 1v1 contra Bot (Arena Pátio MS Gás - Turbinada)
 
 window.FightMode = {
   p1: null,
   p2: null,
-  groundY: 430,
+  groundY: 438,
   sparks: [],
+  dust: [],
+  comics: [],
+  crowd: [],
   winner: null,
   botThinkTimer: 0,
   animTime: 0,
+  hitstop: 0,
+  shake: 0,
+  p1JumpHeld: false,
+
+  PUNCH_WORDS: ["POW!", "TAPA!", "TOMA!", "PLAC!", "AI MEU GÁS!", "SOCÃO!"],
+  KICK_WORDS: ["BICUDA!", "VOADORA!", "CHUTÃO!", "NA LATA!", "KABUM!", "PÉ NA PORTA!"],
 
   init(p1Key, p2Key, characters) {
     this.sparks = [];
+    this.dust = [];
+    this.comics = [];
     this.winner = null;
-    this.botThinkTimer = 0;
+    this.botThinkTimer = 0.2;
     this.animTime = 0;
+    this.hitstop = 0;
+    this.shake = 0;
+    this.p1JumpHeld = false;
+
+    const allKeys = Object.keys(characters).filter((k) => k !== p1Key && k !== p2Key);
+    this.crowd = [165, 290, 670, 795].map((x, idx) => ({
+      x,
+      key: allKeys[idx % Math.max(1, allKeys.length)] || p1Key,
+      phase: idx * 1.4,
+      cheer: 0
+    }));
 
     this.p1 = this.makeFighter(p1Key, characters[p1Key]?.name || "P1", 230, 1);
     this.p2 = this.makeFighter(p2Key, characters[p2Key]?.name || "BOT", 730, -1);
@@ -30,60 +52,140 @@ window.FightMode = {
       facing,
       hp: 100,
       maxHp: 100,
-      attackType: null, // "punch" | "kick"
+      attackType: null, // "punch" | "kick" | "flykick"
       attackTimer: 0,
+      attackDuration: 0.25,
       cooldown: 0,
       hitStun: 0,
-      hasHit: false
+      hasHit: false,
+      squashX: 1,
+      squashY: 1,
+      wasAir: false
     };
   },
 
   triggerAction(fighter, type) {
-    if (this.winner || fighter.cooldown > 0 || fighter.hitStun > 0) return;
-    fighter.attackType = type;
-    fighter.attackTimer = type === "punch" ? 0.22 : 0.34;
-    fighter.cooldown = type === "punch" ? 0.35 : 0.62;
+    if (this.winner || fighter.cooldown > 0 || fighter.hitStun > 0) return false;
+    const inAir = fighter.y < this.groundY - 8;
+    const realType = type === "kick" && inAir ? "flykick" : type;
+    fighter.attackType = realType;
+    fighter.attackDuration = realType === "punch" ? 0.24 : 0.34;
+    fighter.attackTimer = fighter.attackDuration;
+    fighter.cooldown = realType === "punch" ? 0.3 : 0.54;
     fighter.hasHit = false;
-    window.soundFX.playTone(type === "punch" ? 320 : 220, 0.08, "triangle", 0.07);
+
+    if (realType === "flykick") {
+      fighter.vx = fighter.facing * 430;
+      fighter.vy = Math.min(fighter.vy, -140);
+      fighter.squashX = 1.2;
+      fighter.squashY = 0.85;
+    } else if (realType === "kick") {
+      fighter.vx = fighter.facing * 140;
+      fighter.squashX = 1.15;
+      fighter.squashY = 0.88;
+    } else {
+      fighter.vx = fighter.facing * 90;
+      fighter.squashX = 1.12;
+      fighter.squashY = 0.92;
+    }
+
+    window.soundFX.playTone(realType === "punch" ? 360 : 210, 0.08, "triangle", 0.08);
+    return true;
   },
 
   jump(fighter) {
-    if (this.winner || fighter.hitStun > 0) return;
-    if (fighter.y >= this.groundY - 1) {
-      fighter.vy = -560;
-      window.soundFX.playTone(440, 0.06, "sine", 0.05);
+    if (this.winner || fighter.hitStun > 0) return false;
+    if (fighter.y >= this.groundY - 2) {
+      fighter.vy = -620;
+      fighter.squashX = 0.82;
+      fighter.squashY = 1.22;
+      this.spawnDust(fighter.x, this.groundY, 6);
+      window.soundFX.playTone(460, 0.06, "sine", 0.06);
+      return true;
     }
+    return false;
+  },
+
+  spawnDust(x, y, count = 5) {
+    for (let i = 0; i < count; i++) {
+      this.dust.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: y - 4,
+        vx: (Math.random() - 0.5) * 110,
+        vy: -20 - Math.random() * 55,
+        r: 4 + Math.random() * 5,
+        life: 0.32 + Math.random() * 0.16
+      });
+    }
+  },
+
+  spawnComicBox(x, y, text, color, bg) {
+    this.comics.push({
+      x: Math.max(95, Math.min(865, x)),
+      y: Math.max(95, Math.min(370, y)),
+      text,
+      color,
+      bg,
+      rot: (Math.random() - 0.5) * 0.28,
+      life: 0.72,
+      maxLife: 0.72
+    });
   },
 
   update(dt, keys, joyVec, extraInput, onFinish) {
     this.animTime += dt;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
+
+    // Atualiza efeitos mesmo durante hitstop
+    this.updateParticles(dt);
+
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      return;
+    }
+
     if (this.winner) return;
 
-    // Input do Jogador 1
+    // Input do Jogador 1 (Teclado + Touch + Buffer)
     let mx = 0;
+    let wantsJump = false;
+    if (keys["a"] || keys["arrowleft"]) mx -= 1;
+    if (keys["d"] || keys["arrowright"]) mx += 1;
+    if (keys["w"] || keys["arrowup"]) wantsJump = true;
+
     if (joyVec && joyVec.active) {
-      mx = joyVec.x;
-      if (joyVec.y < -0.55) this.jump(this.p1);
-    } else {
-      if (keys["a"] || keys["arrowleft"]) mx -= 1;
-      if (keys["d"] || keys["arrowright"]) mx += 1;
-      if (keys["w"] || keys["arrowup"]) this.jump(this.p1);
+      if (Math.abs(joyVec.x) > 0.15) mx = joyVec.x;
+      if (joyVec.y < -0.78) wantsJump = true;
     }
 
-    if (keys[" "] || keys["j"] || extraInput.act1) {
-      this.triggerAction(this.p1, "punch");
-      extraInput.act1 = false;
+    if ((wantsJump && !this.p1JumpHeld) || extraInput.jump || extraInput.jumpBuf > 0) {
+      if (this.jump(this.p1)) {
+        extraInput.jump = false;
+        extraInput.jumpBuf = 0;
+      }
     }
-    if (keys["e"] || keys["k"] || extraInput.act2) {
-      this.triggerAction(this.p1, "kick");
-      extraInput.act2 = false;
-    }
-    if (extraInput.jump) {
-      this.jump(this.p1);
-      extraInput.jump = false;
-    }
+    this.p1JumpHeld = wantsJump;
+    extraInput.jump = false;
 
-    this.p1.vx = this.p1.hitStun > 0 ? this.p1.vx : mx * 280;
+    if (keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0) {
+      if (this.triggerAction(this.p1, "punch")) {
+        extraInput.act1 = false;
+        extraInput.act1Buf = 0;
+      }
+    }
+    extraInput.act1 = false;
+
+    if (keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0) {
+      if (this.triggerAction(this.p1, "kick")) {
+        extraInput.act2 = false;
+        extraInput.act2Buf = 0;
+      }
+    }
+    extraInput.act2 = false;
+
+    if (this.p1.hitStun <= 0 && this.p1.attackType !== "flykick") {
+      this.p1.vx = mx * 315;
+    }
 
     // IA do Bot (P2)
     this.updateBot(dt);
@@ -91,45 +193,48 @@ window.FightMode = {
     // Física e ataques
     this.updateFighter(this.p1, this.p2, dt);
     this.updateFighter(this.p2, this.p1, dt);
-
-    // Atualiza faíscas
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const s = this.sparks[i];
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.life -= dt;
-      if (s.life <= 0) this.sparks.splice(i, 1);
-    }
+    this.resolveBodyCollision();
 
     if (this.p1.hp <= 0 || this.p2.hp <= 0) {
       this.winner = this.p1.hp > 0 ? this.p1 : this.p2;
+      this.spawnComicBox(480, 190, "NOCAUTE!!", "#0f172a", "#ffd166");
+      this.shake = 14;
       if (this.winner === this.p1) window.soundFX.victory();
       else window.soundFX.gameOver();
-      setTimeout(() => onFinish(this.winner === this.p1, this.p1.name, this.p2.name), 1300);
+      setTimeout(() => onFinish(this.winner === this.p1, this.p1.name, this.p2.name), 1500);
     }
   },
 
   updateBot(dt) {
     const b = this.p2;
     const target = this.p1;
-    if (b.hitStun > 0) return;
+    if (b.hitStun > 0 || b.attackType === "flykick") return;
 
     const dx = target.x - b.x;
     const dist = Math.abs(dx);
     b.facing = dx >= 0 ? 1 : -1;
 
     this.botThinkTimer -= dt;
-    if (dist > 78) {
-      b.vx = b.facing * 205;
+    if (dist > 105) {
+      b.vx = b.facing * 235;
+      if (dist > 160 && dist < 240 && this.botThinkTimer <= 0 && Math.random() < 0.35) {
+        this.botThinkTimer = 0.65;
+        this.jump(b);
+        setTimeout(() => {
+          if (!this.winner && b.y < this.groundY - 20) this.triggerAction(b, "kick");
+        }, 120);
+      }
+    } else if (dist < 46 && b.cooldown > 0.15) {
+      // Recua um pouco depois de bater
+      b.vx = -b.facing * 170;
     } else {
       b.vx = 0;
       if (this.botThinkTimer <= 0) {
-        this.botThinkTimer = 0.45 + Math.random() * 0.45;
-        if (Math.random() < 0.72) {
-          this.triggerAction(b, Math.random() < 0.6 ? "punch" : "kick");
-        } else if (Math.random() < 0.35) {
-          this.jump(b);
-        }
+        this.botThinkTimer = 0.36 + Math.random() * 0.4;
+        const r = Math.random();
+        if (r < 0.48) this.triggerAction(b, "punch");
+        else if (r < 0.82) this.triggerAction(b, "kick");
+        else this.jump(b);
       }
     }
   },
@@ -138,15 +243,24 @@ window.FightMode = {
     if (f.cooldown > 0) f.cooldown -= dt;
     if (f.hitStun > 0) f.hitStun -= dt;
 
-    f.vy += 1350 * dt;
+    f.squashX += (1 - f.squashX) * Math.min(1, dt * 12);
+    f.squashY += (1 - f.squashY) * Math.min(1, dt * 12);
+
+    const airBefore = f.y < this.groundY - 2;
+    f.vy += 1550 * dt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
 
     if (f.y >= this.groundY) {
       f.y = this.groundY;
       f.vy = 0;
+      if (airBefore) {
+        f.squashX = 1.24;
+        f.squashY = 0.78;
+        this.spawnDust(f.x, this.groundY, 7);
+      }
     }
-    f.x = Math.max(55, Math.min(905, f.x));
+    f.x = Math.max(58, Math.min(902, f.x));
 
     if (f.hitStun <= 0 && !f.attackType) {
       f.facing = opp.x >= f.x ? 1 : -1;
@@ -154,25 +268,45 @@ window.FightMode = {
 
     if (f.attackTimer > 0) {
       f.attackTimer -= dt;
-      if (!f.hasHit && f.attackTimer < 0.18) {
-        const reach = f.attackType === "punch" ? 72 : 90;
-        const hitX = f.x + f.facing * (reach * 0.55);
-        if (Math.abs(hitX - opp.x) < 46 && Math.abs(f.y - opp.y) < 75) {
+      const hitWindow = f.attackDuration * 0.72;
+      if (!f.hasHit && f.attackTimer <= hitWindow) {
+        const reach = f.attackType === "punch" ? 78 : f.attackType === "flykick" ? 96 : 92;
+        const hitX = f.x + f.facing * (reach * 0.58);
+        if (Math.abs(hitX - opp.x) < 52 && Math.abs(f.y - opp.y) < 82) {
           f.hasHit = true;
-          const dmg = f.attackType === "punch" ? 10 : 18;
+          const isKick = f.attackType !== "punch";
+          const dmg = f.attackType === "flykick" ? 20 : isKick ? 16 : 10;
           opp.hp = Math.max(0, opp.hp - dmg);
-          opp.hitStun = 0.24;
-          opp.vx = f.facing * (f.attackType === "punch" ? 160 : 270);
-          opp.vy = -170;
+          opp.hitStun = isKick ? 0.3 : 0.2;
+          opp.vx = f.facing * (isKick ? 340 : 190);
+          opp.vy = isKick ? -250 : -130;
+          opp.squashX = 0.76;
+          opp.squashY = 1.26;
+          this.hitstop = isKick ? 0.065 : 0.04;
+          this.shake = isKick ? 11 : 6;
+
+          this.crowd.forEach((c) => (c.cheer = 0.8));
           window.soundFX.hit();
-          for (let i = 0; i < 8; i++) {
+
+          const words = isKick ? this.KICK_WORDS : this.PUNCH_WORDS;
+          const word = words[Math.floor(Math.random() * words.length)];
+          this.spawnComicBox(
+            (f.x + opp.x) / 2,
+            opp.y - 96,
+            word,
+            "#0f172a",
+            isKick ? "#ff4d6d" : "#ffd166"
+          );
+
+          for (let i = 0; i < 14; i++) {
             this.sparks.push({
               x: (f.x + opp.x) / 2,
-              y: opp.y - 45,
-              vx: (Math.random() - 0.5) * 260,
-              vy: (Math.random() - 0.5) * 220,
-              life: 0.28,
-              color: f.attackType === "punch" ? "#ffd166" : "#ff4d6d"
+              y: opp.y - 54,
+              vx: (Math.random() - 0.5) * 420,
+              vy: (Math.random() - 0.5) * 340 - 60,
+              size: 4 + Math.random() * 5,
+              life: 0.34,
+              color: i % 2 === 0 ? "#ffd166" : "#ff4d6d"
             });
           }
         }
@@ -181,110 +315,339 @@ window.FightMode = {
     }
   },
 
+  resolveBodyCollision() {
+    const minDist = 48;
+    const dx = this.p2.x - this.p1.x;
+    if (Math.abs(dx) < minDist && Math.abs(this.p1.y - this.p2.y) < 82) {
+      const push = (minDist - Math.abs(dx)) * 0.5;
+      const dir = dx >= 0 ? 1 : -1;
+      this.p1.x = Math.max(58, this.p1.x - dir * push);
+      this.p2.x = Math.min(902, this.p2.x + dir * push);
+    }
+  },
+
+  updateParticles(dt) {
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 450 * dt;
+      s.life -= dt;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
+    for (let i = this.dust.length - 1; i >= 0; i--) {
+      const d = this.dust[i];
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.life -= dt;
+      if (d.life <= 0) this.dust.splice(i, 1);
+    }
+    for (let i = this.comics.length - 1; i >= 0; i--) {
+      const c = this.comics[i];
+      c.y -= 28 * dt;
+      c.life -= dt;
+      if (c.life <= 0) this.comics.splice(i, 1);
+    }
+    this.crowd.forEach((c) => {
+      if (c.cheer > 0) c.cheer = Math.max(0, c.cheer - dt);
+    });
+  },
+
   draw(ctx, characters) {
-    // Céu noturno de Campo Grande + Pátio da MS Gás
+    ctx.save();
+    if (this.shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    }
+
+    // Céu noturno com gradiente
     const sky = ctx.createLinearGradient(0, 0, 0, this.groundY);
-    sky.addColorStop(0, "#0b132b");
-    sky.addColorStop(1, "#1c2541");
+    sky.addColorStop(0, "#060b18");
+    sky.addColorStop(0.65, "#112240");
+    sky.addColorStop(1, "#1e3a5f");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 960, this.groundY);
 
-    // Prédio da MS Gás ao fundo
-    ctx.fillStyle = "#162033";
-    ctx.fillRect(140, 145, 680, 285);
-    ctx.fillStyle = "#0077b6";
-    ctx.fillRect(380, 165, 200, 34);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 16px Courier New";
-    ctx.textAlign = "center";
-    ctx.fillText("ARENA MS GÁS", 480, 187);
+    // Lua e estrelas
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(820, 74, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    for (let i = 0; i < 24; i++) {
+      ctx.fillRect((i * 173) % 950, (i * 89) % 160, 2, 2);
+    }
 
-    // Chão asfaltado
+    // Feixes de refletores da arena
+    ctx.fillStyle = "rgba(255, 240, 170, 0.06)";
+    ctx.beginPath();
+    ctx.moveTo(150, 0); ctx.lineTo(60, this.groundY); ctx.lineTo(310, this.groundY); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(810, 0); ctx.lineTo(650, this.groundY); ctx.lineTo(900, this.groundY); ctx.closePath(); ctx.fill();
+
+    // Tanques esféricos e tubulação da MS Gás ao fundo
+    [130, 830].forEach((tx) => {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(tx - 40, 250, 14, 150);
+      ctx.fillRect(tx + 26, 250, 14, 150);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.arc(tx, 238, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(tx, 238, 46, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    });
+
+    // Tubulação amarela de gás conectando o pátio
+    ctx.fillStyle = "#eab308";
+    ctx.fillRect(0, 315, 960, 12);
+    ctx.fillStyle = "#ca8a04";
+    ctx.fillRect(0, 323, 960, 4);
+
+    // Prédio central Arena MS Gás
+    ctx.fillStyle = "#162033";
+    ctx.fillRect(230, 130, 500, 270);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(230, 130, 500, 270);
+
+    // Letreiro luminoso
+    ctx.fillStyle = "#0284c7";
+    ctx.fillRect(320, 150, 320, 42);
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(320, 150, 320, 42);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 18px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText("ARENA MS GÁS • COMBATE", 480, 177);
+
+    // Grade de proteção do pátio
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 372, 960, 66);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    for (let gx = 20; gx < 960; gx += 28) {
+      ctx.beginPath(); ctx.moveTo(gx, 372); ctx.lineTo(gx, 438); ctx.stroke();
+    }
+
+    // Torcida de colegas MS Gás pulando ao fundo
+    for (const c of this.crowd) {
+      const ch = characters[c.key];
+      const hop = Math.abs(Math.sin(this.animTime * (c.cheer > 0 ? 14 : 5) + c.phase)) * (c.cheer > 0 ? 14 : 5);
+      if (ch && ch.loaded) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(ch.img, c.x - 17, 366 - hop, 34, 68);
+        ctx.restore();
+      }
+    }
+
+    // Chão asfaltado com faixa zebrada
     ctx.fillStyle = "#1f2937";
     ctx.fillRect(0, this.groundY, 960, 540 - this.groundY);
-    ctx.fillStyle = "#ffd166";
-    ctx.fillRect(0, this.groundY, 960, 4);
+    for (let sx = 0; sx < 960; sx += 40) {
+      ctx.fillStyle = (sx / 40) % 2 === 0 ? "#ffd166" : "#111827";
+      ctx.fillRect(sx, this.groundY, 40, 7);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(480, this.groundY + 12);
+    ctx.lineTo(480, 535);
+    ctx.stroke();
 
-    // Desenha os 2 lutadores
-    this.drawFighter(ctx, this.p1, characters);
-    this.drawFighter(ctx, this.p2, characters);
+    // Poeira no chão
+    for (const d of this.dust) {
+      ctx.fillStyle = `rgba(203, 213, 225, ${Math.min(0.6, d.life * 1.5)})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lutadores
+    this.drawFighter(ctx, this.p1, characters, "#06d6a0");
+    this.drawFighter(ctx, this.p2, characters, "#ff4d6d");
 
     // Faíscas
     for (const s of this.sparks) {
       ctx.fillStyle = s.color;
-      ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
+      ctx.fillRect(s.x - s.size / 2, s.y - s.size / 2, s.size, s.size);
+    }
+
+    // Caixas explosivas de HQ engraçadas!
+    for (const c of this.comics) {
+      this.drawComicBurst(ctx, c);
     }
 
     // Barras de HP no topo
-    this.drawHPBar(ctx, 40, 22, 340, this.p1, false);
-    this.drawHPBar(ctx, 580, 22, 340, this.p2, true);
+    this.drawHPBar(ctx, 38, 20, 340, this.p1, false);
+    this.drawHPBar(ctx, 582, 20, 340, this.p2, true);
 
     ctx.fillStyle = "#ffd166";
-    ctx.font = "bold 22px Courier New";
+    ctx.font = "bold 24px Courier New";
     ctx.textAlign = "center";
-    ctx.fillText("VS", 480, 44);
+    ctx.fillText("VS", 480, 42);
 
     if (this.winner) {
-      ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillRect(260, 200, 440, 80);
+      ctx.fillStyle = "rgba(0,0,0,0.72)";
+      ctx.fillRect(220, 200, 520, 86);
       ctx.strokeStyle = "#ffd166";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(260, 200, 440, 80);
+      ctx.lineWidth = 4;
+      ctx.strokeRect(220, 200, 520, 86);
       ctx.fillStyle = "#ffd166";
       ctx.font = "bold 28px Courier New";
-      ctx.fillText(`K.O.! ${this.winner.name} VENCEU!`, 480, 248);
+      ctx.fillText(`🏆 K.O.! ${this.winner.name} VENCEU!`, 480, 252);
     }
+
+    ctx.restore();
+  },
+
+  drawComicBurst(ctx, c) {
+    const t = c.life / c.maxLife;
+    const scale = t > 0.8 ? 1.25 : 0.95 + t * 0.15;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = Math.min(1, t * 2);
+
+    // Polígono explosivo de HQ
+    ctx.fillStyle = c.bg;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    const spikes = 12;
+    for (let i = 0; i < spikes * 2; i++) {
+      const ang = (i * Math.PI) / spikes;
+      const rx = i % 2 === 0 ? 74 : 52;
+      const ry = i % 2 === 0 ? 34 : 22;
+      const px = Math.cos(ang) * rx;
+      const py = Math.sin(ang) * ry;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = c.color;
+    ctx.font = "bold 16px Courier New";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.text, 0, 1);
+    ctx.restore();
   },
 
   drawHPBar(ctx, x, y, w, f, alignRight) {
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(x, y, w, 22);
+    ctx.fillRect(x, y, w, 24);
     const fillW = Math.max(0, (w - 4) * (f.hp / f.maxHp));
     ctx.fillStyle = f.hp > 35 ? "#06d6a0" : "#ff4d6d";
-    if (alignRight) ctx.fillRect(x + w - 2 - fillW, y + 2, fillW, 18);
-    else ctx.fillRect(x + 2, y + 2, fillW, 18);
+    if (alignRight) ctx.fillRect(x + w - 2 - fillW, y + 2, fillW, 20);
+    else ctx.fillRect(x + 2, y + 2, fillW, 20);
     ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, 22);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, 24);
 
     ctx.fillStyle = "#fff";
     ctx.font = "bold 13px Courier New";
     ctx.textAlign = alignRight ? "right" : "left";
-    ctx.fillText(`${f.name} (${f.hp}%)`, alignRight ? x + w : x, y + 40);
+    ctx.fillText(`${f.name} (${f.hp}%)`, alignRight ? x + w : x, y + 42);
   },
 
-  drawFighter(ctx, f, characters) {
+  drawFighter(ctx, f, characters, ringColor) {
     const ch = characters[f.key];
-    const spriteH = 104;
+    const spriteH = 108;
     const aspect = ch && ch.loaded && ch.img.naturalHeight > 0
       ? ch.img.naturalWidth / ch.img.naturalHeight
       : 0.48;
     const spriteW = Math.round(spriteH * aspect);
 
-    // Sombra no chão
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    // Sombra no chão proporcional à altura
+    const heightRatio = Math.max(0.45, 1 - (this.groundY - f.y) / 260);
+    ctx.fillStyle = "rgba(0,0,0,0.48)";
     ctx.beginPath();
-    ctx.ellipse(f.x, this.groundY + 6, 28, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(f.x, this.groundY + 6, 30 * heightRatio, 8 * heightRatio, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Anel identificador P1 / BOT
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(f.x, this.groundY + 6, 32 * heightRatio, 9 * heightRatio, 0, 0, Math.PI * 2);
+    ctx.stroke();
 
     ctx.save();
     ctx.translate(f.x, f.y);
-    if (f.hitStun > 0) ctx.rotate(-f.facing * 0.16);
-    if (f.attackType === "kick") ctx.translate(f.facing * 18, -8);
-    else if (f.attackType === "punch") ctx.translate(f.facing * 12, 0);
-    ctx.scale(f.facing, 1);
+    ctx.scale(f.facing * f.squashX, f.squashY);
+
+    if (f.hitStun > 0) ctx.rotate(-0.24);
+    else if (f.attackType === "flykick") ctx.rotate(-0.42);
+    else if (f.attackType === "kick") ctx.rotate(-0.18);
+    else if (f.attackType === "punch") ctx.rotate(0.12);
+
+    const idleBob = f.y >= this.groundY - 1 && !f.attackType ? Math.sin(this.animTime * 8 + f.x * 0.05) * 2.5 : 0;
 
     if (ch && ch.loaded) {
-      ctx.drawImage(ch.img, -spriteW / 2, -spriteH, spriteW, spriteH);
+      ctx.drawImage(ch.img, -spriteW / 2, -spriteH + idleBob, spriteW, spriteH);
     }
 
-    // Efeito visual do soco/chute
-    if (f.attackType) {
-      ctx.fillStyle = f.attackType === "punch" ? "rgba(255, 209, 102, 0.85)" : "rgba(255, 77, 109, 0.85)";
+    // ANIMAÇÃO ENGRAÇADA DE SOCO (Luva gigante!)
+    if (f.attackType === "punch") {
+      const prog = 1 - f.attackTimer / f.attackDuration;
+      const ext = Math.sin(Math.min(1, prog * 1.4) * Math.PI) * 38;
+      // Rastro de vento
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.7)";
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(spriteW * 0.65, f.attackType === "punch" ? -spriteH * 0.45 : -24, f.attackType === "punch" ? 16 : 22, 0, Math.PI * 2);
+      ctx.moveTo(8, -58);
+      ctx.lineTo(18 + ext, -58);
+      ctx.stroke();
+
+      // Braço + Luva de boxe gigante
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(6, -62, 16 + ext, 9);
+      ctx.fillStyle = "#ef4444";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(24 + ext, -58, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fca5a5";
+      ctx.beginPath();
+      ctx.arc(21 + ext, -63, 4, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // ANIMAÇÃO ENGRAÇADA DE CHUTE / VOADORA (Pernão + Botina gigante!)
+    if (f.attackType === "kick" || f.attackType === "flykick") {
+      const prog = 1 - f.attackTimer / f.attackDuration;
+      const ext = Math.sin(Math.min(1, prog * 1.3) * Math.PI) * 42;
+      const legY = f.attackType === "flykick" ? -28 : -36;
+
+      // Arco de velocidade
+      ctx.strokeStyle = "rgba(255, 77, 109, 0.75)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(10, legY, 34 + ext * 0.4, -0.5, 0.45);
+      ctx.stroke();
+
+      // Perna esticada + Botina gigante
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(4, legY - 6, 22 + ext, 11);
+      ctx.fillStyle = "#ffd166";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(24 + ext, legY - 12, 24, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 };

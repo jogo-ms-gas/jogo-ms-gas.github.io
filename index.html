@@ -247,35 +247,49 @@
           </div>
 
           <div class="controls-grid">
-            <div><kbd>W A S D</kbd> ou <kbd>Setas</kbd> Mover / Dirigir</div>
-            <div><kbd>SEGURAR ESPAÇO / E</kbd> Café / PC / Válvula / Remendo</div>
-            <div><kbd>M</kbd> Som</div>
-            <div><kbd>R</kbd> Reiniciar</div>
+            <div><kbd>W A S D</kbd> ou <kbd>Setas</kbd> Mover / Pular</div>
+            <div><kbd>ESPAÇO / J</kbd> Agir / Soco / Chute</div>
+            <div><kbd>E / K / F</kbd> Bicuda / Chute Alto</div>
+            <div><kbd>M</kbd> Som • <kbd>R</kbd> Reiniciar</div>
           </div>
 
           <div class="bot-picker" id="botPicker">
-            <label for="botSelect">Adversário (Luta / Futebol):</label>
-            <select id="botSelect" class="dispatch-select">
-              <option value="random">🎲 ALEATÓRIO</option>
-              <option value="andre">ANDRÉ</option>
-              <option value="valdir">VALDIR</option>
-              <option value="felipe">FELIPE</option>
-              <option value="mateus">MATEUS</option>
-              <option value="sergio">SERGIO</option>
-              <option value="ademir">ADEMIR</option>
-              <option value="joao">JOÃO</option>
-              <option value="elvis">ELVIS</option>
-              <option value="raul">RAUL</option>
-              <option value="gustavo">GUSTAVO</option>
-              <option value="raissa">RAISSA</option>
-              <option value="gomes">GOMES</option>
-              <option value="malu">MALU</option>
-              <option value="augusto">AUGUSTO</option>
-              <option value="fernando">FERNANDO</option>
-              <option value="gabira">GABIRA</option>
-              <option value="eduardo">EDUARDO</option>
-              <option value="claudenis">CLAUDENIS</option>
-            </select>
+            <div class="vs-matchup">
+              <div class="vs-fighter">
+                <img id="vsP1Img" src="assets/andre_sprite.png" alt="Você">
+                <span id="vsP1Name">ANDRÉ</span>
+              </div>
+              <div class="vs-badge">VS</div>
+              <div class="vs-fighter opp">
+                <img id="vsP2Img" src="assets/valdir_sprite.png" alt="Adversário">
+                <span id="vsP2Name">🎲 ALEATÓRIO</span>
+              </div>
+            </div>
+            <div class="bot-picker-row">
+              <label for="botSelect">Escolha quem enfrentar (Luta e Futebol):</label>
+              <select id="botSelect" class="dispatch-select">
+                <option value="random">🎲 ALEATÓRIO</option>
+                <option value="andre">ANDRÉ</option>
+                <option value="valdir">VALDIR</option>
+                <option value="felipe">FELIPE</option>
+                <option value="mateus">MATEUS</option>
+                <option value="sergio">SERGIO</option>
+                <option value="ademir">ADEMIR</option>
+                <option value="joao">JOÃO</option>
+                <option value="elvis">ELVIS</option>
+                <option value="raul">RAUL</option>
+                <option value="gustavo">GUSTAVO</option>
+                <option value="raissa">RAISSA</option>
+                <option value="gomes">GOMES</option>
+                <option value="malu">MALU</option>
+                <option value="augusto">AUGUSTO</option>
+                <option value="fernando">FERNANDO</option>
+                <option value="gabira">GABIRA</option>
+                <option value="eduardo">EDUARDO</option>
+                <option value="claudenis">CLAUDENIS</option>
+              </select>
+            </div>
+            <div class="bot-avatar-strip" id="botAvatarStrip"></div>
           </div>
 
           <div class="btn-row">

@@ -1,5 +1,11 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-15 (v12)
+- **Seletor Visual `VOCÊ VS OPONENTE` (`index.html`, `src/style.css`, `src/game.js`):** Painel destacado no menu inicial com miniatura do jogador e do adversário escolhido (18 personagens ou Aleatório) + faixa clicável de retratos para Luta e Futebol.
+- **Controles Responsivos & Buffer (`src/game.js`):** Adicionado buffer de entrada (140ms) para pulo/ataque/chute, mapeamento de teclas extras (`F`, `Z`, `X`) e ajuste do limiar de pulo no joystick para evitar pulos acidentais.
+- **Reforma Luta 1v1 (`src/fight_mode.js`):** Pátio noturno MS Gás com tanques esféricos, tubulação amarela, refletores e torcida animada; colisão corporal, voadora no ar, *hitstop*, *screen shake*, *squash & stretch*, luva gigante no soco, botina gigante no chute e caixas explosivas HQ engraçadas (`"POW!"`, `"BICUDA!"`, `"VOADORA!"`, `"AI MEU GÁS!"`).
+- **Reforma Futebol Cabeçudo (`src/soccer_mode.js`):** Estádio noturno MS Gás com arquibancada animada, placas de publicidade, refletores, rede quadriculada e quina física do travessão (`"CLANG!!"`), colisão completa cabeça+tronco+chuteira, rastro de fogo no chute alto e caixas HQ cômicas.
+
 ## 2026-12-15 (v11)
 - **Modo Luta 1v1 (`src/fight_mode.js`):** Arena 2D MS Gás contra Bot (oponente escolhido ou aleatório entre os 18 personagens), com barras de HP, pulo, soco (`Espaço`/`E`), chute (`F`/`Shift`/botão `CHUTE`), efeitos de impacto e K.O.
 - **Modo Futebol Cabeçudo (`src/soccer_mode.js`):** Partida 1v1 estilo *Head Soccer* contra Bot, com cabeçotes ampliados, física de bola com gravidade/rebote, traves nas duas pontas, placar, cronômetro de 60s, chute rasteiro (`Espaço`/`E`) e chute alto (`F`/`Shift`/botão `ALTO`).

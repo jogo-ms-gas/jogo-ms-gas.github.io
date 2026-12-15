@@ -442,13 +442,100 @@ kbd {
 
 .bot-picker {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: rgba(11, 18, 32, 0.78);
+  border: 1px solid #334155;
+  border-radius: 10px;
   font-size: 11px;
   color: #cbd5e1;
   flex-shrink: 0;
+}
+
+.vs-matchup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.vs-fighter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #162033;
+  border: 1px solid #06d6a0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-weight: bold;
+  color: #06d6a0;
+  font-size: 11px;
+}
+
+.vs-fighter.opp {
+  border-color: #ff4d6d;
+  color: #ff4d6d;
+}
+
+.vs-fighter img {
+  height: 30px;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.vs-badge {
+  font-weight: bold;
+  font-size: 14px;
+  color: #ffd166;
+  text-shadow: 0 0 8px rgba(255, 209, 102, 0.5);
+}
+
+.bot-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bot-avatar-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+.bot-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+  padding: 4px 5px;
+  border-radius: 7px;
+  background: #162033;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bot-chip img {
+  height: 26px;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.bot-chip.selected {
+  border-color: #ff4d6d;
+  background: rgba(255, 77, 109, 0.18);
+  color: #fff;
 }
 
 .arcade-btn {
@@ -1402,12 +1489,32 @@ kbd {
 
 .touch-right-pad {
   position: absolute;
-  right: 16px;
-  bottom: 16px;
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  align-items: end;
+  justify-items: center;
+  gap: 8px;
   pointer-events: none;
+}
+
+#touchJumpBtn {
+  grid-column: 2;
+  grid-row: 1;
+  background: rgba(56, 189, 248, 0.88);
+}
+
+#touchAct2Btn {
+  grid-column: 1;
+  grid-row: 2;
+  background: rgba(255, 209, 102, 0.9);
+}
+
+#touchActionBtn {
+  grid-column: 2;
+  grid-row: 2;
 }
 
 .touch-action-btn {
