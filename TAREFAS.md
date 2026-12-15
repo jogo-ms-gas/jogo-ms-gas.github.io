@@ -1,7 +1,7 @@
-# TAREFAS — Operação Gás Seguro: Crise em Campo Grande [v10]
+# TAREFAS — Operação Gás Seguro & Modos Arcade [v11]
 
-- [x] **T1:** Adicionar `voiceBlip()` em `src/audio.js` e +4 tasks (`sensor_zero`, `pipe_weld`, `gauge_match`, `battery_swap`) em `src/puzzles.js` (15 tasks no total).
-- [x] **T2:** Adicionar colegas NPCs (`Malu` e `Gomes`) na Sala CGR (`src/cgr_scene.js`).
-- [x] **T3:** Adicionar Joystick Virtual + Botão `AGIR` + toggle `📱` em `index.html` e `src/style.css` (touch + mouse/teclado).
-- [x] **T4:** Integrar efeito de texto digitando com barulhinhos de voz nos diálogos, falas pré-café na CGR e controles touch em `src/game.js`.
-- [x] **T5:** Validar sintaxe JS de todos os módulos e HTTP 200.
+- [x] **T1:** Criar `src/fight_mode.js` (Modo Luta 1v1 contra Bot, com arena MS Gás, HP, pulo, soco, chute e K.O.).
+- [x] **T2:** Criar `src/soccer_mode.js` (Modo Futebol Cabeçudo 1v1 contra Bot, com física de bola, traves, cabeçote ampliado, placar e cronômetro).
+- [x] **T3:** Adicionar botões dos novos modos, seletor de oponente (`ALEATÓRIO` ou escolha manual) e botões touch extras (`PULAR`, `CHUTE/ESPECIAL`) em `index.html` e `src/style.css`.
+- [x] **T4:** Integrar estados `FIGHT` e `SOCCER` e controles em `src/game.js`.
+- [x] **T5:** Validar sintaxe JS de todos os módulos e publicar no GitHub Pages (`https://jogo-ms-gas.github.io/`).

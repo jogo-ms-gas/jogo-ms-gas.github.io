@@ -53,14 +53,18 @@
     <main class="canvas-wrapper">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-      <!-- Controles Virtuais Mobile (Joystick Flutuante na Esquerda + Botão AGIR) -->
+      <!-- Controles Virtuais Mobile (Joystick Flutuante na Esquerda + Botões de Ação) -->
       <div class="touch-controls hidden" id="touchControls">
         <div class="joy-zone" id="joyZone">
           <div class="joy-base" id="joyBase">
             <div class="joy-stick" id="joyStick"></div>
           </div>
         </div>
-        <button class="touch-action-btn" id="touchActionBtn" type="button">AGIR<br><small>ESPAÇO</small></button>
+        <div class="touch-right-pad">
+          <button class="touch-sub-btn hidden" id="touchJumpBtn" type="button">PULAR</button>
+          <button class="touch-sub-btn hidden" id="touchAct2Btn" type="button">ALTO</button>
+          <button class="touch-action-btn" id="touchActionBtn" type="button">AGIR<br><small>ESPAÇO</small></button>
+        </div>
       </div>
 
       <!-- Banner de Chegada na Região -->
@@ -249,9 +253,36 @@
             <div><kbd>R</kbd> Reiniciar</div>
           </div>
 
+          <div class="bot-picker" id="botPicker">
+            <label for="botSelect">Adversário (Luta / Futebol):</label>
+            <select id="botSelect" class="dispatch-select">
+              <option value="random">🎲 ALEATÓRIO</option>
+              <option value="andre">ANDRÉ</option>
+              <option value="valdir">VALDIR</option>
+              <option value="felipe">FELIPE</option>
+              <option value="mateus">MATEUS</option>
+              <option value="sergio">SERGIO</option>
+              <option value="ademir">ADEMIR</option>
+              <option value="joao">JOÃO</option>
+              <option value="elvis">ELVIS</option>
+              <option value="raul">RAUL</option>
+              <option value="gustavo">GUSTAVO</option>
+              <option value="raissa">RAISSA</option>
+              <option value="gomes">GOMES</option>
+              <option value="malu">MALU</option>
+              <option value="augusto">AUGUSTO</option>
+              <option value="fernando">FERNANDO</option>
+              <option value="gabira">GABIRA</option>
+              <option value="eduardo">EDUARDO</option>
+              <option value="claudenis">CLAUDENIS</option>
+            </select>
+          </div>
+
           <div class="btn-row">
             <button class="primary-btn" id="overlayBtn">MODO HISTÓRIA (SALA CGR)</button>
             <button class="secondary-btn" id="quickBtn" type="button">IR DIRETO A CAMPO</button>
+            <button class="arcade-btn" id="fightBtn" type="button">🥊 LUTA 1v1</button>
+            <button class="arcade-btn soccer" id="soccerBtn" type="button">⚽ FUTEBOL CABEÇUDO</button>
           </div>
         </div>
       </div>
@@ -269,6 +300,8 @@
   <script src="src/dispatch_ui.js"></script>
   <script src="src/drive_minigame.js"></script>
   <script src="src/puzzles.js"></script>
+  <script src="src/fight_mode.js"></script>
+  <script src="src/soccer_mode.js"></script>
   <script src="src/game.js"></script>
 </body>
 </html>

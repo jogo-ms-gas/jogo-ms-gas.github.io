@@ -1,5 +1,10 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-15 (v11)
+- **Modo Luta 1v1 (`src/fight_mode.js`):** Arena 2D MS Gás contra Bot (oponente escolhido ou aleatório entre os 18 personagens), com barras de HP, pulo, soco (`Espaço`/`E`), chute (`F`/`Shift`/botão `CHUTE`), efeitos de impacto e K.O.
+- **Modo Futebol Cabeçudo (`src/soccer_mode.js`):** Partida 1v1 estilo *Head Soccer* contra Bot, com cabeçotes ampliados, física de bola com gravidade/rebote, traves nas duas pontas, placar, cronômetro de 60s, chute rasteiro (`Espaço`/`E`) e chute alto (`F`/`Shift`/botão `ALTO`).
+- **Controles Touch e Seleção de Oponente (`index.html`, `src/style.css`, `src/game.js`):** Seletor de Bot (`#botSelect`) no menu inicial e botões dedicados de `PULAR` (`#touchJumpBtn`) e `CHUTE`/`ALTO` (`#touchAct2Btn`) nos modos Arcade.
+
 ## 2026-12-15 (v10)
 - **+4 Tasks (15 no total):** Adicionadas **Zerar Sensor**, **Soldar Junta**, **Igualar Manômetros** e **Trocar Bateria** em `src/puzzles.js`.
 - **Diálogos com Voz Retrô + CGR Viva:** Colegas **Malu** e **Gomes** visíveis na Sala CGR, diálogos pré-café e efeito de texto digitando com barulhinhos de fala (`voiceBlip`).

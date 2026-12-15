@@ -48,6 +48,8 @@
   const joyBaseEl = document.getElementById("joyBase");
   const joyStickEl = document.getElementById("joyStick");
   const touchActionBtn = document.getElementById("touchActionBtn");
+  const touchJumpBtn = document.getElementById("touchJumpBtn");
+  const touchAct2Btn = document.getElementById("touchAct2Btn");
 
   const step1El = document.getElementById("step1");
   const step2El = document.getElementById("step2");
@@ -58,6 +60,10 @@
   const overlayDesc = document.getElementById("overlayDesc");
   const overlayBtn = document.getElementById("overlayBtn");
   const quickBtn = document.getElementById("quickBtn");
+  const fightBtn = document.getElementById("fightBtn");
+  const soccerBtn = document.getElementById("soccerBtn");
+  const botPickerEl = document.getElementById("botPicker");
+  const botSelectEl = document.getElementById("botSelect");
   const charSelectorEl = document.getElementById("charSelector");
   const charCards = document.querySelectorAll(".char-card");
 
@@ -162,6 +168,8 @@
     DISPATCH: "DISPATCH",
     DRIVE: "DRIVE",
     PLAYING: "PLAYING",
+    FIGHT: "FIGHT",
+    SOCCER: "SOCCER",
     STAGE_CLEAR: "STAGE_CLEAR",
     GAME_OVER: "GAME_OVER",
     VICTORY: "VICTORY"
@@ -258,8 +266,22 @@
   }, { passive: true });
 
   function updateTouchVisibility() {
-    const inPlayable = gameState === STATE.CGR || gameState === STATE.DRIVE || gameState === STATE.PLAYING;
+    const isArcade = gameState === STATE.FIGHT || gameState === STATE.SOCCER;
+    const inPlayable = gameState === STATE.CGR || gameState === STATE.DRIVE || gameState === STATE.PLAYING || isArcade;
     touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
+
+    touchJumpBtn.classList.toggle("hidden", !isArcade);
+    touchAct2Btn.classList.toggle("hidden", !isArcade);
+
+    if (gameState === STATE.FIGHT) {
+      touchActionBtn.innerHTML = "SOCO<br><small>ESPAÇO</small>";
+      touchAct2Btn.textContent = "CHUTE";
+    } else if (gameState === STATE.SOCCER) {
+      touchActionBtn.innerHTML = "CHUTE<br><small>GOL!</small>";
+      touchAct2Btn.textContent = "ALTO";
+    } else {
+      touchActionBtn.innerHTML = "AGIR<br><small>ESPAÇO</small>";
+    }
   }
 
   // Joystick Flutuante Analógico 360° (Touch nativo + fallback Mouse)
@@ -357,7 +379,9 @@
     if (joyMouseDown) resetJoy();
   });
 
-  // Botão AGIR (Touch nativo + Mouse)
+  const arcadeExtraInput = { act1: false, act2: false, jump: false };
+
+  // Botão AGIR / SOCO / CHUTE (Touch nativo + Mouse)
   function pressAction(e) {
     if (e) e.preventDefault();
     window.soundFX.ensureContext();
@@ -369,6 +393,9 @@
     if (gaugeActive) {
       tryGaugeHit();
       return;
+    }
+    if (gameState === STATE.FIGHT || gameState === STATE.SOCCER) {
+      arcadeExtraInput.act1 = true;
     }
     keys[" "] = true;
   }
@@ -384,11 +411,41 @@
   touchActionBtn.addEventListener("touchcancel", releaseAction, { passive: false });
   touchActionBtn.addEventListener("mousedown", pressAction);
   touchActionBtn.addEventListener("mouseup", releaseAction);
+
+  const bindSubBtn = (btn, field) => {
+    const down = (e) => {
+      if (e) e.preventDefault();
+      window.soundFX.ensureContext();
+      btn.classList.add("pressed");
+      arcadeExtraInput[field] = true;
+    };
+    const up = (e) => {
+      if (e) e.preventDefault();
+      btn.classList.remove("pressed");
+    };
+    btn.addEventListener("touchstart", down, { passive: false });
+    btn.addEventListener("touchend", up, { passive: false });
+    btn.addEventListener("touchcancel", up, { passive: false });
+    btn.addEventListener("mousedown", down);
+    btn.addEventListener("mouseup", up);
+  };
+  bindSubBtn(touchJumpBtn, "jump");
+  bindSubBtn(touchAct2Btn, "act2");
   overlayBtn.addEventListener("click", (e) => { e.currentTarget.blur(); handleOverlayAction(); });
   quickBtn.addEventListener("click", (e) => {
     e.currentTarget.blur();
     window.soundFX.ensureContext();
     startQuickMode();
+  });
+  fightBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    window.soundFX.ensureContext();
+    startArcadeMode("FIGHT");
+  });
+  soccerBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    window.soundFX.ensureContext();
+    startArcadeMode("SOCCER");
   });
 
   function toggleFullscreen() {
@@ -572,6 +629,37 @@
     ]);
   }
 
+  function resolveBotKey() {
+    const val = botSelectEl.value;
+    if (val !== "random") return val;
+    const pool = Object.keys(CHARACTERS).filter((k) => k !== selectedCharKey);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function startArcadeMode(mode) {
+    storyMode = false;
+    hidePhone();
+    closeGaugeMinigame();
+    window.soundFX.stopChaseMusic();
+    const botKey = resolveBotKey();
+
+    if (mode === "FIGHT") {
+      window.FightMode.init(selectedCharKey, botKey, CHARACTERS);
+      gameState = STATE.FIGHT;
+      stageTitleEl.textContent = `🥊 LUTA 1v1: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
+      zoneBadgeEl.textContent = "ARENA LUTA";
+      statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Soco • E Chute!";
+    } else {
+      window.SoccerMode.init(selectedCharKey, botKey, CHARACTERS);
+      gameState = STATE.SOCCER;
+      stageTitleEl.textContent = `⚽ FUTEBOL CABEÇUDO: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
+      zoneBadgeEl.textContent = "CAMPINHO MS GÁS";
+      statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Chutar • E Chute Alto!";
+    }
+    overlay.classList.add("hidden");
+    updateTouchVisibility();
+  }
+
   function startQuickMode() {
     storyMode = false;
     hearts = MAX_HEARTS;
@@ -716,7 +804,10 @@
     overlayDesc.textContent = desc;
     overlayBtn.textContent = btnText;
     charSelectorEl.style.display = showChars ? "flex" : "none";
+    botPickerEl.style.display = showChars ? "flex" : "none";
     quickBtn.style.display = showChars ? "inline-block" : "none";
+    fightBtn.style.display = showChars ? "inline-block" : "none";
+    soccerBtn.style.display = showChars ? "inline-block" : "none";
     overlay.classList.remove("hidden");
     updateTouchVisibility();
   }
@@ -1131,6 +1222,32 @@
       return;
     }
 
+    if (gameState === STATE.FIGHT) {
+      window.FightMode.update(dt, keys, joyVec, arcadeExtraInput, (won, p1Name, p2Name) => {
+        gameState = STATE.VICTORY;
+        showOverlay(
+          won ? `VITÓRIA DE ${p1Name}!` : `${p2Name} VENCEU!`,
+          won ? `${p1Name} nocauteou ${p2Name} na Arena MS Gás!` : `${p2Name} levou a melhor dessa vez! Bora revanche?`,
+          "MODO HISTÓRIA (CGR)",
+          true
+        );
+      });
+      return;
+    }
+
+    if (gameState === STATE.SOCCER) {
+      window.SoccerMode.update(dt, keys, joyVec, arcadeExtraInput, (won, drawMatch, p1, p2) => {
+        gameState = STATE.VICTORY;
+        showOverlay(
+          drawMatch ? "EMPATE NO CAMPINHO!" : won ? `GOLEADA DE ${p1.name}!` : `${p2.name} VENCEU NO PLACAR!`,
+          `Placar final: ${p1.name} ${p1.score} x ${p2.score} ${p2.name}`,
+          "MODO HISTÓRIA (CGR)",
+          true
+        );
+      });
+      return;
+    }
+
     if (gameState !== STATE.PLAYING) return;
 
     totalRunTime += dt;
@@ -1270,6 +1387,30 @@
       ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
       ctx.scale(s, s);
       window.DriveMinigame.draw(ctx);
+      ctx.restore();
+      return;
+    }
+
+    if (gameState === STATE.FIGHT) {
+      ctx.fillStyle = "#0b132b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const s = Math.min(canvas.width / 960, canvas.height / 540);
+      ctx.save();
+      ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
+      ctx.scale(s, s);
+      window.FightMode.draw(ctx, CHARACTERS);
+      ctx.restore();
+      return;
+    }
+
+    if (gameState === STATE.SOCCER) {
+      ctx.fillStyle = "#0b132b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const s = Math.min(canvas.width / 960, canvas.height / 540);
+      ctx.save();
+      ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
+      ctx.scale(s, s);
+      window.SoccerMode.draw(ctx, CHARACTERS);
       ctx.restore();
       return;
     }

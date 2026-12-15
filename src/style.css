@@ -440,6 +440,33 @@ kbd {
   background: #2b3b55;
 }
 
+.bot-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.arcade-btn {
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.arcade-btn:hover { background: #dc2626; }
+.arcade-btn.soccer { background: #0284c7; }
+.arcade-btn.soccer:hover { background: #0ea5e9; }
+
 /* Widget de Celular do Técnico */
 .phone-toast {
   position: absolute;
@@ -1373,24 +1400,49 @@ kbd {
   transform: translate(0, 0);
 }
 
-.touch-action-btn {
+.touch-right-pad {
   position: absolute;
-  right: 22px;
-  bottom: 24px;
-  width: 88px;
-  height: 88px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-action-btn {
+  width: 82px;
+  height: 82px;
   border-radius: 50%;
-  background: rgba(6, 214, 160, 0.78);
+  background: rgba(6, 214, 160, 0.82);
   border: 3px solid #fff;
   color: #09131d;
   font-family: inherit;
   font-weight: bold;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.1;
   pointer-events: auto;
   touch-action: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
+
+.touch-sub-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: rgba(255, 209, 102, 0.86);
+  border: 2px solid #fff;
+  color: #09131d;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 11px;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.touch-sub-btn.hidden { display: none; }
+.touch-sub-btn:active, .touch-sub-btn.pressed { transform: scale(0.92); }
 
 .touch-action-btn:active,
 .touch-action-btn.pressed {

@@ -1,26 +1,32 @@
-# SPEC — Operação Gás Seguro: Crise em Campo Grande [v10]
+# SPEC — Operação Gás Seguro & Modos Arcade [v11]
 
-## 1. Problema
-- Faltam mais variações de tasks para partidas longas.
-- O jogo precisa de controles táteis (Joystick virtual + botões de ação) para ser jogável no celular, mantendo teclado e mouse no PC.
-- A Sala CGR precisa de mais vida e diálogos antes do café.
-- O jogador precisa de um link hospedado no GitHub Pages para abrir e jogar tanto no celular quanto no PC.
+## 1. Objetivo
+Adicionar **2 modos Arcade extras** ao jogo usando os 18 personagens da MS Gás, jogáveis contra a máquina (Bot) tanto no **PC** quanto no **Celular**:
+1. **Modo Luta 1v1 (`FIGHT`):** Combate lateral 2D contra Bot (com escolha de adversário ou aleatório), movimentação, pulo, soco, chute e golpe especial.
+2. **Modo Futebol Cabeçudo (`SOCCER`):** Estilo *Head Soccer* 2D lateral contra Bot (personagens com cabeça destacada/aumentada), física de bola com gravidade/quique, 2 traves, placar e cronômetro.
 
-## 2. Objetivo
-Expandir para **15 tasks estilo Among Us**, enriquecer a **Sala CGR com colegas NPCs e diálogos pré-café**, adicionar **controles virtuais Touch (Joystick + Botão de Ação)** responsivos em tela cheia e **publicar no GitHub Pages**.
+## 2. Regras de Negócio
+1. **Seleção no Menu Principal:**
+   - O menu inicial passa a oferecer os botões:
+     - `MODO HISTÓRIA (SALA CGR)`
+     - `IR DIRETO A CAMPO`
+     - `🥊 MODO LUTA 1v1`
+     - `⚽ FUTEBOL CABEÇUDO`
+   - Antes de iniciar Luta ou Futebol, o jogador pode escolher seu personagem, escolher o oponente (ou `ALEATÓRIO`) e iniciar.
+2. **Modo Luta 1v1 (`src/fight_mode.js`):**
+   - Arena lateral (`960x540` escalada responsivamente) com 2 barras de HP no topo (`100` HP cada).
+   - Controles PC: `A/D` (ou Setas) mover, `W`/`Seta Cima` pular, `J`/`Espaço` Soco, `K`/`E` Chute/Especial.
+   - Controles Mobile: Joystick esquerda + botões `PULAR`, `SOCO`, `CHUTE`.
+   - Bot persegue, pula e ataca com cooldown balanceado.
+3. **Modo Futebol Cabeçudo (`src/soccer_mode.js`):**
+   - Campo lateral com 2 traves e placar no topo (`60s` de partida ou vantagem no apito final).
+   - Personagens renderizados em estilo **cabeçudo** (cabeça ampliada para cabecear a bola!).
+   - Física de bola 2D (gravidade, quique no chão/traves, colisão com cabeça/corpo e chute com `Espaço`/`E` ou botão `CHUTAR`).
+   - Bot acompanha a bola, pula para cabecear e chuta em direção ao gol adversário.
 
-## 3. Regras de Negócio
-1. **15 Tasks Estilo Among Us (`src/puzzles.js`):**
-   - Mantém as 11 atuais e adiciona +4:
-     - **Zerar Sensor de Gás (`sensor_zero`):** Clicar para estabilizar a leitura oscilante quando cruzar a faixa verde.
-     - **Soldar Junta do Cano (`pipe_weld`):** Segurar/clicar nos pontos de solda quente ao longo da tubulação.
-     - **Igualar Manômetros (`gauge_match`):** Ajustar 2 ponteiros de entrada/saída para a mesma pressão.
-     - **Trocar Bateria do Medidor (`battery_swap`):** Remover bateria descarregada e encaixar a nova carregada.
-2. **Sala CGR Mais Viva e Diálogos Pré-Café (`src/cgr_scene.js`, `src/game.js`):**
-   - Colegas NPCs visíveis na sala (ex: **Malu** perto do café e **Gomes** na estação de trabalho).
-   - Sequência de diálogos entre o gerente e a equipe antes do café (*bom dia, movimento em Campo Grande, café fresco*).
-3. **Suporte Mobile (Touch) + PC (Mouse/Teclado):**
-   - Detecta toque automaticamente (ou via botão `📱` no HUD) e exibe **Joystick Virtual** à esquerda + **Botão `AGIR`** à direita, controlando o personagem na CGR, na Viatura e em Campo.
-   - Mouse e teclado continuam funcionando normalmente no PC, com suporte a Tela Cheia (`⛶`).
-4. **Hospedagem GitHub Pages:**
-   - Repositório Git próprio em `C:\Automacao\Codigosf\Jogo_MS_Gas` publicado via `gh` na conta `fernando-b-oliveira` com GitHub Pages habilitado.
+## 3. Casos de Aceite
+| Caso | Entrada | Saída Esperada |
+| :--- | :--- | :--- |
+| CA-01 | Clicar em `🥊 MODO LUTA 1v1` e escolher/sortear oponente | Arena 1v1 abre; jogador e bot atacam, perdem HP e exibem vencedor. |
+| CA-02 | Clicar em `⚽ FUTEBOL CABEÇUDO` | Campinho 2D abre com personagens cabeçudos, bola quicando, gols contabilizados e vencedor ao fim do tempo. |
+| CA-03 | Testar no celular (touch) | Botões específicos do modo (Pular/Soco/Chute ou Pular/Chutar) funcionam junto com o joystick. |
