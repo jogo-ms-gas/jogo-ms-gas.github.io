@@ -2,15 +2,19 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  let viewScale = 1;
+
   function resizeCanvasToWrapper() {
     const wrap = canvas.parentElement;
     if (!wrap || wrap.clientHeight <= 0 || wrap.clientWidth <= 0) return;
-    const ratio = wrap.clientWidth / wrap.clientHeight;
-    const targetW = Math.max(640, Math.min(1440, Math.round(540 * ratio)));
-    if (canvas.width !== targetW) {
-      canvas.width = targetW;
-      canvas.height = 540;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
     }
+    // No celular, ajusta a escala para o mapa ficar bem proporcional e legível
+    viewScale = Math.max(0.72, Math.min(1.15, Math.min(w / 720, h / 420)));
   }
   window.addEventListener("resize", resizeCanvasToWrapper);
   resizeCanvasToWrapper();
@@ -630,8 +634,10 @@
 
   function updateCamera() {
     if (!activeLevel) return;
-    camX = Math.max(0, Math.min(activeLevel.worldW - canvas.width, player.x - canvas.width / 2));
-    camY = Math.max(0, Math.min(activeLevel.worldH - canvas.height, player.y - canvas.height / 2));
+    const viewW = canvas.width / viewScale;
+    const viewH = canvas.height / viewScale;
+    camX = Math.max(0, Math.min(Math.max(0, activeLevel.worldW - viewW), player.x - viewW / 2));
+    camY = Math.max(0, Math.min(Math.max(0, activeLevel.worldH - viewH), player.y - viewH / 2));
   }
 
   function showOverlay(title, desc, btnText, showChars = false) {
@@ -1162,8 +1168,10 @@
     if (gameState === STATE.CGR || gameState === STATE.DISPATCH) {
       ctx.fillStyle = "#161f30";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const s = Math.min(canvas.width / 960, canvas.height / 540);
       ctx.save();
-      ctx.translate(Math.max(0, (canvas.width - 960) / 2), 0);
+      ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
+      ctx.scale(s, s);
       window.CGRScene.draw(ctx, CHARACTERS);
       ctx.restore();
       return;
@@ -1172,8 +1180,10 @@
     if (gameState === STATE.DRIVE) {
       ctx.fillStyle = "#111c19";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const s = Math.min(canvas.width / 960, canvas.height / 540);
       ctx.save();
-      ctx.translate(Math.max(0, (canvas.width - 960) / 2), 0);
+      ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
+      ctx.scale(s, s);
       window.DriveMinigame.draw(ctx);
       ctx.restore();
       return;
@@ -1182,6 +1192,7 @@
     if (!activeLevel) return;
 
     ctx.save();
+    ctx.scale(viewScale, viewScale);
     ctx.translate(-camX, -camY);
 
     // 1. Terreno urbano contínuo
@@ -1765,10 +1776,10 @@
   }
 
   function drawMinimap() {
-    const mw = 172;
-    const mh = 104;
-    const mx = 12;
-    const my = canvas.height - mh - 12;
+    const mw = Math.min(165, Math.max(105, Math.round(canvas.width * 0.24)));
+    const mh = Math.round(mw * 0.6);
+    const mx = 10;
+    const my = 10;
     const sx = mw / activeLevel.worldW;
     const sy = mh / activeLevel.worldH;
 
