@@ -17,13 +17,16 @@
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    // Proporção equilibrada tanto em retrato quanto em paisagem
     const isPortrait = cssH > cssW;
     viewScale = isPortrait
       ? Math.max(0.65, Math.min(1.0, cssW / 560))
       : Math.max(0.75, Math.min(1.1, Math.min(cssW / 900, cssH / 460)));
   }
   window.addEventListener("resize", resizeCanvasToWrapper);
+  window.addEventListener("orientationchange", () => setTimeout(resizeCanvasToWrapper, 120));
+  if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
+    new ResizeObserver(resizeCanvasToWrapper).observe(canvas.parentElement);
+  }
   resizeCanvasToWrapper();
 
   // HUD
@@ -258,57 +261,29 @@
     touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
   }
 
-  // Joystick Flutuante Analógico 360° (aparece onde você tocar na metade esquerda!)
-  let joyPointerId = null;
+  // Joystick Flutuante Analógico 360° (Touch nativo + fallback Mouse)
+  let joyTouchId = null;
+  let joyMouseDown = false;
   let joyCenterX = 0;
   let joyCenterY = 0;
   const joyVec = { active: false, x: 0, y: 0 };
 
-  function resetJoy() {
-    joyPointerId = null;
-    joyVec.active = false;
-    joyVec.x = 0;
-    joyVec.y = 0;
-    joyBaseEl.classList.remove("active");
-    joyBaseEl.style.left = "22px";
-    joyBaseEl.style.bottom = "22px";
-    joyBaseEl.style.top = "auto";
-    joyStickEl.style.transform = "translate(0px, 0px)";
-  }
-
-  joyZoneEl.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    joyPointerId = e.pointerId;
-    joyZoneEl.setPointerCapture(e.pointerId);
-
+  function startJoyAt(clientX, clientY) {
     const zoneRect = joyZoneEl.getBoundingClientRect();
     const baseSize = joyBaseEl.offsetWidth || 108;
-    joyCenterX = e.clientX;
-    joyCenterY = e.clientY;
-
+    joyCenterX = clientX;
+    joyCenterY = clientY;
     joyBaseEl.style.bottom = "auto";
-    joyBaseEl.style.left = `${e.clientX - zoneRect.left - baseSize / 2}px`;
-    joyBaseEl.style.top = `${e.clientY - zoneRect.top - baseSize / 2}px`;
+    joyBaseEl.style.left = `${clientX - zoneRect.left - baseSize / 2}px`;
+    joyBaseEl.style.top = `${clientY - zoneRect.top - baseSize / 2}px`;
     joyBaseEl.classList.add("active");
-    handleJoyMove(e);
-  });
+    moveJoyTo(clientX, clientY);
+  }
 
-  joyZoneEl.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== joyPointerId) return;
-    handleJoyMove(e);
-  });
-
-  joyZoneEl.addEventListener("pointerup", (e) => {
-    if (e.pointerId === joyPointerId) resetJoy();
-  });
-  joyZoneEl.addEventListener("pointercancel", (e) => {
-    if (e.pointerId === joyPointerId) resetJoy();
-  });
-
-  function handleJoyMove(e) {
+  function moveJoyTo(clientX, clientY) {
     const maxR = (joyBaseEl.offsetWidth || 108) * 0.42;
-    let dx = e.clientX - joyCenterX;
-    let dy = e.clientY - joyCenterY;
+    let dx = clientX - joyCenterX;
+    let dy = clientY - joyCenterY;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -328,9 +303,62 @@
     }
   }
 
-  // Botão AGIR (simula Espaço)
-  touchActionBtn.addEventListener("pointerdown", (e) => {
+  function resetJoy() {
+    joyTouchId = null;
+    joyMouseDown = false;
+    joyVec.active = false;
+    joyVec.x = 0;
+    joyVec.y = 0;
+    joyBaseEl.classList.remove("active");
+    joyBaseEl.style.left = "22px";
+    joyBaseEl.style.bottom = "22px";
+    joyBaseEl.style.top = "auto";
+    joyStickEl.style.transform = "translate(0px, 0px)";
+  }
+
+  joyZoneEl.addEventListener("touchstart", (e) => {
     e.preventDefault();
+    if (joyTouchId !== null) return;
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    startJoyAt(t.clientX, t.clientY);
+  }, { passive: false });
+
+  joyZoneEl.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        moveJoyTo(t.clientX, t.clientY);
+        break;
+      }
+    }
+  }, { passive: false });
+
+  joyZoneEl.addEventListener("touchend", (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        resetJoy();
+        break;
+      }
+    }
+  }, { passive: false });
+  joyZoneEl.addEventListener("touchcancel", resetJoy, { passive: false });
+
+  // Fallback Mouse (para testar com 📱 no PC)
+  joyZoneEl.addEventListener("mousedown", (e) => {
+    joyMouseDown = true;
+    startJoyAt(e.clientX, e.clientY);
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (joyMouseDown) moveJoyTo(e.clientX, e.clientY);
+  });
+  window.addEventListener("mouseup", () => {
+    if (joyMouseDown) resetJoy();
+  });
+
+  // Botão AGIR (Touch nativo + Mouse)
+  function pressAction(e) {
+    if (e) e.preventDefault();
     window.soundFX.ensureContext();
     touchActionBtn.classList.add("pressed");
     if (dialogueActive) {
@@ -342,14 +370,19 @@
       return;
     }
     keys[" "] = true;
-  });
+  }
 
-  const releaseAction = () => {
+  function releaseAction(e) {
+    if (e) e.preventDefault();
     touchActionBtn.classList.remove("pressed");
     keys[" "] = false;
-  };
-  touchActionBtn.addEventListener("pointerup", releaseAction);
-  touchActionBtn.addEventListener("pointercancel", releaseAction);
+  }
+
+  touchActionBtn.addEventListener("touchstart", pressAction, { passive: false });
+  touchActionBtn.addEventListener("touchend", releaseAction, { passive: false });
+  touchActionBtn.addEventListener("touchcancel", releaseAction, { passive: false });
+  touchActionBtn.addEventListener("mousedown", pressAction);
+  touchActionBtn.addEventListener("mouseup", releaseAction);
   overlayBtn.addEventListener("click", handleOverlayAction);
   quickBtn.addEventListener("click", () => {
     window.soundFX.ensureContext();
@@ -1200,6 +1233,7 @@
   }
 
   function draw() {
+    resizeCanvasToWrapper();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
