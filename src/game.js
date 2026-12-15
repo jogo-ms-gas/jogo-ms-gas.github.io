@@ -57,7 +57,7 @@
   let dialoguePitch = 340;
   let dialogueTimer = null;
 
-  let touchEnabled = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+  let touchEnabled = (("ontouchstart" in window) || navigator.maxTouchPoints > 0) && window.innerWidth <= 1180;
 
   const gaugeOverlay = document.getElementById("gaugeOverlay");
   const gaugeNeedle = document.getElementById("gaugeNeedle");
