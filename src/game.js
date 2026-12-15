@@ -242,19 +242,20 @@
     keys[e.key.toLowerCase()] = false;
   });
 
-  muteBtn.addEventListener("click", toggleMute);
-  touchToggleBtn.addEventListener("click", () => {
+  muteBtn.addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });
+  touchToggleBtn.addEventListener("click", (e) => {
     touchEnabled = !touchEnabled;
     updateTouchVisibility();
+    e.currentTarget.blur();
   });
-  fullscreenBtn.addEventListener("click", toggleFullscreen);
+  fullscreenBtn.addEventListener("click", (e) => { toggleFullscreen(); e.currentTarget.blur(); });
 
   window.addEventListener("touchstart", () => {
     if (!touchEnabled) {
       touchEnabled = true;
       updateTouchVisibility();
     }
-  }, { once: true, passive: true });
+  }, { passive: true });
 
   function updateTouchVisibility() {
     const inPlayable = gameState === STATE.CGR || gameState === STATE.DRIVE || gameState === STATE.PLAYING;
@@ -383,8 +384,9 @@
   touchActionBtn.addEventListener("touchcancel", releaseAction, { passive: false });
   touchActionBtn.addEventListener("mousedown", pressAction);
   touchActionBtn.addEventListener("mouseup", releaseAction);
-  overlayBtn.addEventListener("click", handleOverlayAction);
-  quickBtn.addEventListener("click", () => {
+  overlayBtn.addEventListener("click", (e) => { e.currentTarget.blur(); handleOverlayAction(); });
+  quickBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
     window.soundFX.ensureContext();
     startQuickMode();
   });
@@ -423,6 +425,8 @@
   }
 
   function showDialogueQueue(items) {
+    resetJoy();
+    releaseAction();
     dialogueQueue = items.slice();
     dialogueActive = true;
     advanceDialogue();
@@ -481,6 +485,8 @@
   }
 
   function openGaugeMinigame() {
+    resetJoy();
+    releaseAction();
     gaugeActive = true;
     gaugePos = 10;
     gaugeDir = 1;
@@ -581,6 +587,8 @@
   }
 
   function openDispatchComputer() {
+    resetJoy();
+    releaseAction();
     gameState = STATE.DISPATCH;
     updateTouchVisibility();
     stageTitleEl.textContent = "ATO 2: MAPA INTERATIVO DE CAMPO GRANDE - MS";
@@ -702,6 +710,8 @@
   }
 
   function showOverlay(title, desc, btnText, showChars = false) {
+    resetJoy();
+    releaseAction();
     overlayTitle.textContent = title;
     overlayDesc.textContent = desc;
     overlayBtn.textContent = btnText;
@@ -926,6 +936,8 @@
         interactProgress = 0;
         if (target.type === "task") {
           const tk = target.obj;
+          resetJoy();
+          releaseAction();
           window.RegionPuzzles.open(tk.taskType, tk.label, () => {
             tk.done = true;
             if (tk.tramoRef) tk.tramoRef.stationChecked = true;
