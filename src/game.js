@@ -2,6 +2,19 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  function resizeCanvasToWrapper() {
+    const wrap = canvas.parentElement;
+    if (!wrap || wrap.clientHeight <= 0 || wrap.clientWidth <= 0) return;
+    const ratio = wrap.clientWidth / wrap.clientHeight;
+    const targetW = Math.max(640, Math.min(1440, Math.round(540 * ratio)));
+    if (canvas.width !== targetW) {
+      canvas.width = targetW;
+      canvas.height = 540;
+    }
+  }
+  window.addEventListener("resize", resizeCanvasToWrapper);
+  resizeCanvasToWrapper();
+
   // HUD
   const heartsEl = document.getElementById("hearts");
   const stageTitleEl = document.getElementById("stageTitle");
@@ -1147,12 +1160,22 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (gameState === STATE.CGR || gameState === STATE.DISPATCH) {
+      ctx.fillStyle = "#161f30";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(Math.max(0, (canvas.width - 960) / 2), 0);
       window.CGRScene.draw(ctx, CHARACTERS);
+      ctx.restore();
       return;
     }
 
     if (gameState === STATE.DRIVE) {
+      ctx.fillStyle = "#111c19";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(Math.max(0, (canvas.width - 960) / 2), 0);
       window.DriveMinigame.draw(ctx);
+      ctx.restore();
       return;
     }
 
