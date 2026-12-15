@@ -1,0 +1,1829 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // HUD
+  const heartsEl = document.getElementById("hearts");
+  const stageTitleEl = document.getElementById("stageTitle");
+  const progressFillEl = document.getElementById("progressFill");
+  const stopEls = document.querySelectorAll(".stop");
+  const ppmBarEl = document.getElementById("ppmBar");
+  const ppmValueEl = document.getElementById("ppmValue");
+  const timerValueEl = document.getElementById("timerValue");
+  const muteBtn = document.getElementById("muteBtn");
+  const touchToggleBtn = document.getElementById("touchToggleBtn");
+  const fullscreenBtn = document.getElementById("fullscreenBtn");
+  const statusHintEl = document.getElementById("statusHint");
+  const zoneBadgeEl = document.getElementById("zoneBadge");
+
+  const touchControlsEl = document.getElementById("touchControls");
+  const joyBaseEl = document.getElementById("joyBase");
+  const joyStickEl = document.getElementById("joyStick");
+  const touchActionBtn = document.getElementById("touchActionBtn");
+
+  const step1El = document.getElementById("step1");
+  const step2El = document.getElementById("step2");
+  const step3El = document.getElementById("step3");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayDesc = document.getElementById("overlayDesc");
+  const overlayBtn = document.getElementById("overlayBtn");
+  const quickBtn = document.getElementById("quickBtn");
+  const charSelectorEl = document.getElementById("charSelector");
+  const charCards = document.querySelectorAll(".char-card");
+
+  // Celular do técnico
+  const phoneToast = document.getElementById("phoneToast");
+  const phoneBossImg = document.getElementById("phoneBossImg");
+  const phoneSender = document.getElementById("phoneSender");
+  const phoneMsg = document.getElementById("phoneMsg");
+  let phoneHideTimer = null;
+
+  // Banner de chegada, Diálogo RPG e Manômetro
+  const regionBanner = document.getElementById("regionBanner");
+  const regionBannerTitle = document.getElementById("regionBannerTitle");
+  const regionBannerTech = document.getElementById("regionBannerTech");
+  let bannerTimer = null;
+
+  const dialogueBox = document.getElementById("dialogueBox");
+  const dialogueImg = document.getElementById("dialogueImg");
+  const dialogueName = document.getElementById("dialogueName");
+  const dialogueText = document.getElementById("dialogueText");
+  let dialogueQueue = [];
+  let dialogueActive = false;
+  let dialogueFullText = "";
+  let dialogueCharIdx = 0;
+  let dialoguePitch = 340;
+  let dialogueTimer = null;
+
+  let touchEnabled = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+
+  const gaugeOverlay = document.getElementById("gaugeOverlay");
+  const gaugeNeedle = document.getElementById("gaugeNeedle");
+  const gaugeHitsEl = document.getElementById("gaugeHits");
+  const gaugeBtn = document.getElementById("gaugeBtn");
+  let gaugeActive = false;
+  let gaugePos = 50;
+  let gaugeDir = 1;
+  let gaugeHits = 0;
+
+  // Sprites dos 9 personagens
+  const CHARACTERS = {
+    andre: { name: "ANDRÉ", src: "assets/andre_sprite.png", img: new Image(), loaded: false, isBoss: true },
+    valdir: { name: "VALDIR", src: "assets/valdir_sprite.png", img: new Image(), loaded: false, isBoss: true },
+    felipe: { name: "FELIPE", src: "assets/felipe_sprite.png", img: new Image(), loaded: false, isBoss: true },
+    mateus: { name: "MATEUS", src: "assets/mateus_sprite.png", img: new Image(), loaded: false },
+    sergio: { name: "SERGIO", src: "assets/sergio_sprite.png", img: new Image(), loaded: false },
+    ademir: { name: "ADEMIR", src: "assets/ademir_sprite.png", img: new Image(), loaded: false },
+    joao: { name: "JOÃO", src: "assets/joao_sprite.png", img: new Image(), loaded: false },
+    elvis: { name: "ELVIS", src: "assets/elvis_sprite.png", img: new Image(), loaded: false },
+    raul: { name: "RAUL", src: "assets/raul_sprite.png", img: new Image(), loaded: false },
+    gustavo: { name: "GUSTAVO", src: "assets/gustavo_sprite.png", img: new Image(), loaded: false },
+    raissa: { name: "RAISSA", src: "assets/raissa_sprite.png", img: new Image(), loaded: false },
+    gomes: { name: "GOMES", src: "assets/gomes_sprite.png", img: new Image(), loaded: false },
+    malu: { name: "MALU", src: "assets/malu_sprite.png", img: new Image(), loaded: false },
+    augusto: { name: "AUGUSTO", src: "assets/augusto_sprite.png", img: new Image(), loaded: false },
+    fernando: { name: "FERNANDO", src: "assets/fernando_sprite.png", img: new Image(), loaded: false },
+    gabira: { name: "GABIRA", src: "assets/gabira_sprite.png", img: new Image(), loaded: false },
+    eduardo: { name: "EDUARDO", src: "assets/eduardo_sprite.png", img: new Image(), loaded: false },
+    claudenis: { name: "CLAUDENIS", src: "assets/claudenis_sprite.png", img: new Image(), loaded: false }
+  };
+
+  Object.values(CHARACTERS).forEach((ch) => {
+    ch.img.onload = () => {
+      ch.loaded = true;
+    };
+    ch.img.src = ch.src;
+  });
+
+  let selectedCharKey = "andre";
+  let bossKey = "andre";
+  let storyMode = true;
+  let dispatchQueue = [];
+  let dispatchQueuePos = 0;
+  let realLeakRegionIdx = 0;
+  let dispatchedTechs = ["mateus", "sergio", "ademir"];
+
+  charCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      charCards.forEach((c) => c.classList.remove("selected"));
+      card.classList.add("selected");
+      selectedCharKey = card.dataset.char;
+      player.name = CHARACTERS[selectedCharKey].name;
+    });
+  });
+
+  // Textura de terreno urbano (calçada/solo de Campo Grande)
+  const groundPattern = (() => {
+    const off = document.createElement("canvas");
+    off.width = 64;
+    off.height = 64;
+    const octx = off.getContext("2d");
+    octx.fillStyle = "#2b3545";
+    octx.fillRect(0, 0, 64, 64);
+    octx.strokeStyle = "rgba(255,255,255,0.035)";
+    octx.strokeRect(0, 0, 32, 32);
+    octx.strokeRect(32, 32, 32, 32);
+    return ctx.createPattern(off, "repeat");
+  })();
+
+  const STATE = {
+    MENU: "MENU",
+    CGR: "CGR",
+    DISPATCH: "DISPATCH",
+    DRIVE: "DRIVE",
+    PLAYING: "PLAYING",
+    STAGE_CLEAR: "STAGE_CLEAR",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
+  };
+
+  const MAX_HEARTS = 5;
+  const DETECT_MAX_DIST = 620;
+  const INTERACT_RADIUS = 40;
+  const NPC_RADIUS = 68;
+
+  let gameState = STATE.MENU;
+  let currentLevelIdx = 0;
+  let hearts = MAX_HEARTS;
+  let totalRunTime = 0;
+  let timeLeft = 130;
+  let invulnTimer = 0;
+  let beepTimer = 0;
+  let scanTickTimer = 0;
+  let animTime = 0;
+  let lastTimestamp = 0;
+
+  let camX = 0;
+  let camY = 0;
+
+  let activeLevel = null;
+  let tramos = [];
+  let regionTasks = [];
+  let leakTramo = null;
+  let leakPoint = { x: 0, y: 0 };
+  let cars = [];
+  let particles = [];
+
+  let activeTarget = null;
+  let interactProgress = 0;
+
+  const player = {
+    x: 430,
+    y: 410,
+    r: 13,
+    speed: 215,
+    facing: 1,
+    moving: false,
+    stepPhase: 0,
+    onSidewalk: true,
+    name: "ANDRÉ"
+  };
+
+  const keys = {};
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+      e.preventDefault();
+    }
+
+    if (k === "m") {
+      toggleMute();
+    } else if (k === "f") {
+      toggleFullscreen();
+    } else if (dialogueActive && (k === " " || k === "enter")) {
+      advanceDialogue();
+    } else if (gaugeActive && k === " ") {
+      tryGaugeHit();
+    } else if (k === "r" && gameState !== STATE.MENU) {
+      if (storyMode) startStoryMode();
+      else startQuickMode();
+    } else if (k === "enter" && (gameState === STATE.MENU || gameState === STATE.STAGE_CLEAR || gameState === STATE.GAME_OVER || gameState === STATE.VICTORY)) {
+      handleOverlayAction();
+    }
+  });
+
+  dialogueBox.addEventListener("click", advanceDialogue);
+  gaugeBtn.addEventListener("click", tryGaugeHit);
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  muteBtn.addEventListener("click", toggleMute);
+  touchToggleBtn.addEventListener("click", () => {
+    touchEnabled = !touchEnabled;
+    updateTouchVisibility();
+  });
+  fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+  window.addEventListener("touchstart", () => {
+    if (!touchEnabled) {
+      touchEnabled = true;
+      updateTouchVisibility();
+    }
+  }, { once: true, passive: true });
+
+  function updateTouchVisibility() {
+    const inPlayable = gameState === STATE.CGR || gameState === STATE.DRIVE || gameState === STATE.PLAYING;
+    touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
+  }
+
+  // Joystick Virtual (Pointer Events para funcionar em Touch e Mouse)
+  let joyPointerId = null;
+  function resetJoy() {
+    joyPointerId = null;
+    joyStickEl.style.transform = "translate(0px, 0px)";
+    keys["w"] = false;
+    keys["s"] = false;
+    keys["a"] = false;
+    keys["d"] = false;
+  }
+
+  joyBaseEl.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    joyPointerId = e.pointerId;
+    joyBaseEl.setPointerCapture(e.pointerId);
+    handleJoyMove(e);
+  });
+
+  joyBaseEl.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    handleJoyMove(e);
+  });
+
+  joyBaseEl.addEventListener("pointerup", (e) => {
+    if (e.pointerId === joyPointerId) resetJoy();
+  });
+  joyBaseEl.addEventListener("pointercancel", (e) => {
+    if (e.pointerId === joyPointerId) resetJoy();
+  });
+
+  function handleJoyMove(e) {
+    const rect = joyBaseEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyStickEl.style.transform = `translate(${dx}px, ${dy}px)`;
+
+    const dead = 12;
+    keys["a"] = dx < -dead;
+    keys["d"] = dx > dead;
+    keys["w"] = dy < -dead;
+    keys["s"] = dy > dead;
+  }
+
+  // Botão AGIR (simula Espaço)
+  touchActionBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    window.soundFX.ensureContext();
+    touchActionBtn.classList.add("pressed");
+    if (dialogueActive) {
+      advanceDialogue();
+      return;
+    }
+    if (gaugeActive) {
+      tryGaugeHit();
+      return;
+    }
+    keys[" "] = true;
+  });
+
+  const releaseAction = () => {
+    touchActionBtn.classList.remove("pressed");
+    keys[" "] = false;
+  };
+  touchActionBtn.addEventListener("pointerup", releaseAction);
+  touchActionBtn.addEventListener("pointercancel", releaseAction);
+  overlayBtn.addEventListener("click", handleOverlayAction);
+  quickBtn.addEventListener("click", () => {
+    window.soundFX.ensureContext();
+    startQuickMode();
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function toggleMute() {
+    const muted = window.soundFX.toggleMute();
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+  }
+
+  function showPhoneMessage(msg, durationMs = 6000) {
+    if (!storyMode) return;
+    const boss = CHARACTERS[bossKey] || CHARACTERS.andre;
+    phoneBossImg.src = boss.src;
+    phoneSender.textContent = `${boss.name} (GERÊNCIA)`;
+    phoneMsg.textContent = msg;
+    phoneToast.classList.remove("hidden");
+    window.soundFX.phonePing();
+
+    if (phoneHideTimer) clearTimeout(phoneHideTimer);
+    phoneHideTimer = setTimeout(() => {
+      phoneToast.classList.add("hidden");
+    }, durationMs);
+  }
+
+  function hidePhone() {
+    phoneToast.classList.add("hidden");
+    if (phoneHideTimer) clearTimeout(phoneHideTimer);
+  }
+
+  function showDialogueQueue(items) {
+    dialogueQueue = items.slice();
+    dialogueActive = true;
+    advanceDialogue();
+  }
+
+  function advanceDialogue() {
+    if (!dialogueActive) return;
+
+    // Se ainda está digitando a fala atual, completa na hora no primeiro clique/Espaço
+    if (dialogueTimer && dialogueCharIdx < dialogueFullText.length) {
+      clearInterval(dialogueTimer);
+      dialogueTimer = null;
+      dialogueCharIdx = dialogueFullText.length;
+      dialogueText.textContent = dialogueFullText;
+      return;
+    }
+
+    const next = dialogueQueue.shift();
+    if (!next) {
+      dialogueActive = false;
+      dialogueBox.classList.add("hidden");
+      return;
+    }
+
+    const ch = CHARACTERS[next.charKey] || CHARACTERS.andre;
+    dialogueImg.src = ch.src;
+    dialogueName.textContent = next.title || ch.name;
+    dialogueFullText = next.text;
+    dialogueCharIdx = 0;
+    dialoguePitch = next.pitch || 340;
+    dialogueText.textContent = "";
+    dialogueBox.classList.remove("hidden");
+
+    if (dialogueTimer) clearInterval(dialogueTimer);
+    dialogueTimer = setInterval(() => {
+      dialogueCharIdx += 1;
+      dialogueText.textContent = dialogueFullText.slice(0, dialogueCharIdx);
+      if (dialogueCharIdx % 2 === 1 && dialogueFullText[dialogueCharIdx - 1] !== " ") {
+        window.soundFX.voiceBlip(dialoguePitch);
+      }
+      if (dialogueCharIdx >= dialogueFullText.length) {
+        clearInterval(dialogueTimer);
+        dialogueTimer = null;
+      }
+    }, 26);
+  }
+
+  function showRegionBanner(title, techName) {
+    regionBannerTitle.textContent = title;
+    regionBannerTech.textContent = `Técnico em campo: ${techName}`;
+    regionBanner.classList.remove("hidden");
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      regionBanner.classList.add("hidden");
+    }, 3400);
+  }
+
+  function openGaugeMinigame() {
+    gaugeActive = true;
+    gaugePos = 10;
+    gaugeDir = 1;
+    gaugeHits = 0;
+    gaugeHitsEl.textContent = "0";
+    gaugeOverlay.classList.remove("hidden");
+  }
+
+  function closeGaugeMinigame() {
+    gaugeActive = false;
+    gaugeOverlay.classList.add("hidden");
+  }
+
+  function tryGaugeHit() {
+    if (!gaugeActive) return;
+    if (gaugePos >= 38 && gaugePos <= 62) {
+      gaugeHits += 1;
+      gaugeHitsEl.textContent = String(gaugeHits);
+      window.soundFX.playTone(780, 0.12, "triangle", 0.1);
+      if (gaugeHits >= 2) {
+        closeGaugeMinigame();
+        completeStage();
+      }
+    } else {
+      window.soundFX.hit();
+    }
+  }
+
+  function handleOverlayAction() {
+    window.soundFX.ensureContext();
+    if (gameState === STATE.MENU || gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
+      startStoryMode();
+    } else if (gameState === STATE.STAGE_CLEAR) {
+      if (storyMode) {
+        dispatchQueuePos += 1;
+        startDriveToLevel(dispatchQueue[dispatchQueuePos]);
+      } else {
+        loadLevel(currentLevelIdx + 1);
+        gameState = STATE.PLAYING;
+        overlay.classList.add("hidden");
+      }
+    }
+  }
+
+  function startStoryMode() {
+    storyMode = true;
+    hearts = MAX_HEARTS;
+    totalRunTime = 0;
+    currentLevelIdx = 0;
+    realLeakRegionIdx = Math.floor(Math.random() * 3);
+    bossKey = CHARACTERS[selectedCharKey].isBoss ? selectedCharKey : "andre";
+    hidePhone();
+    closeGaugeMinigame();
+    window.soundFX.stopChaseMusic();
+
+    window.CGRScene.init(bossKey);
+    gameState = STATE.CGR;
+    overlay.classList.add("hidden");
+    updateTouchVisibility();
+    stageTitleEl.textContent = "ATO 1: SALA DA GERÊNCIA (CGR MS GÁS)";
+    zoneBadgeEl.textContent = "SALA CGR";
+    zoneBadgeEl.className = "zone-badge safe";
+
+    showDialogueQueue([
+      {
+        charKey: "malu",
+        title: "MALU (CGR)",
+        pitch: 510,
+        text: "Bom dia! Passei um cafezinho fresco ali na mesa da CGR, tá um cheiro bom!"
+      },
+      {
+        charKey: "gomes",
+        title: "GOMES (OPERAÇÃO)",
+        pitch: 270,
+        text: "Por aqui nas 6 TVs tá tudo estável em Campo Grande... por enquanto!"
+      },
+      {
+        charKey: bossKey,
+        title: `${CHARACTERS[bossKey].name} (GERÊNCIA)`,
+        pitch: 320,
+        text: "Beleza! Vou lá pegar uma xícara desse café antes de revisar as estações."
+      }
+    ]);
+  }
+
+  function startQuickMode() {
+    storyMode = false;
+    hearts = MAX_HEARTS;
+    totalRunTime = 0;
+    hidePhone();
+    closeGaugeMinigame();
+    window.soundFX.stopChaseMusic();
+    player.name = CHARACTERS[selectedCharKey].name;
+    loadLevel(0);
+    gameState = STATE.PLAYING;
+    overlay.classList.add("hidden");
+    updateTouchVisibility();
+  }
+
+  function openDispatchComputer() {
+    gameState = STATE.DISPATCH;
+    updateTouchVisibility();
+    stageTitleEl.textContent = "ATO 2: MAPA INTERATIVO DE CAMPO GRANDE - MS";
+    window.DispatchUI.open((chosenTechs, chosenControlIdx) => {
+      dispatchedTechs = chosenTechs;
+      dispatchQueue = [chosenControlIdx, ...[0, 1, 2].filter((i) => i !== chosenControlIdx)];
+      dispatchQueuePos = 0;
+      startDriveToLevel(dispatchQueue[0]);
+    });
+  }
+
+  function startDriveToLevel(idx) {
+    currentLevelIdx = idx;
+    selectedCharKey = dispatchedTechs[idx] || "mateus";
+    player.name = CHARACTERS[selectedCharKey].name;
+    const region = window.DispatchUI.regions[idx];
+    hidePhone();
+
+    window.DriveMinigame.init(idx, region.name, player.name);
+    gameState = STATE.DRIVE;
+    overlay.classList.add("hidden");
+    updateTouchVisibility();
+    stageTitleEl.textContent = `A CAMINHO: ${region.name}`;
+    zoneBadgeEl.textContent = "VIATURA MS GÁS";
+    zoneBadgeEl.className = "zone-badge danger";
+  }
+
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    activeLevel = window.GAME_LEVELS[idx];
+    timeLeft = activeLevel.timeLimit;
+    invulnTimer = 0;
+    beepTimer = 0;
+    scanTickTimer = 0;
+    particles = [];
+    activeTarget = null;
+    interactProgress = 0;
+
+    player.x = activeLevel.playerStart.x;
+    player.y = activeLevel.playerStart.y;
+    player.onSidewalk = !isPointOnRoad(player.x, player.y);
+
+    // Inicializa carros nas rotas
+    cars = activeLevel.cars.map((c) => ({
+      ...c,
+      x: c.route[0].x,
+      y: c.route[0].y,
+      wpIdx: 1,
+      angle: Math.atan2(c.route[1].y - c.route[0].y, c.route[1].x - c.route[0].x)
+    }));
+
+    const leakTramoIdx = Math.floor(Math.random() * activeLevel.tramos.length);
+    tramos = activeLevel.tramos.map((t, i) => ({
+      ...t,
+      hasLeak: i === leakTramoIdx,
+      stationChecked: false,
+      valveClosed: false,
+      pressure: i === leakTramoIdx ? "1.8 bar ⬇" : "4.5 bar",
+      temp: i === leakTramoIdx ? "14°C FRIA!" : "26°C OK"
+    }));
+
+    leakTramo = tramos[leakTramoIdx];
+    const cands = leakTramo.leakCandidates;
+    const chosen = cands[Math.floor(Math.random() * cands.length)];
+    leakPoint = { x: chosen.x, y: chosen.y };
+
+    // Sorteia quantidade (2 a 4) e tipos de Tasks estilo Among Us para esta região
+    const taskCount = 2 + Math.floor(Math.random() * 3);
+    const taskTypes = window.RegionPuzzles.pickRandomTypes(taskCount);
+    const stationOrder = tramos.slice().sort(() => Math.random() - 0.5);
+
+    regionTasks = [];
+    for (let i = 0; i < taskCount; i++) {
+      if (i < stationOrder.length) {
+        const t = stationOrder[i];
+        regionTasks.push({
+          id: `task-${i}`,
+          x: t.station.x,
+          y: t.station.y,
+          label: t.station.label,
+          taskType: taskTypes[i],
+          done: false,
+          tramoRef: t
+        });
+      } else {
+        const npc0 = activeLevel.npcs[0] || activeLevel.playerStart;
+        regionTasks.push({
+          id: `task-${i}`,
+          x: npc0.x + 30,
+          y: npc0.y,
+          label: "CAIXA GÁS",
+          taskType: taskTypes[i],
+          done: false,
+          tramoRef: null
+        });
+      }
+    }
+
+    updateCamera();
+    updateHUD(0);
+    statusHintEl.textContent = activeLevel.subtitle;
+
+    showRegionBanner(activeLevel.name.split(":")[1]?.trim() || activeLevel.name, player.name);
+
+    if (storyMode) {
+      showPhoneMessage(
+        `Fala ${player.name}! Chegou em ${activeLevel.name.split(":")[1].trim()}? Corre pra uma Estação na calçada pra ver onde caiu a pressão!`
+      );
+    }
+  }
+
+  function updateCamera() {
+    if (!activeLevel) return;
+    camX = Math.max(0, Math.min(activeLevel.worldW - canvas.width, player.x - canvas.width / 2));
+    camY = Math.max(0, Math.min(activeLevel.worldH - canvas.height, player.y - canvas.height / 2));
+  }
+
+  function showOverlay(title, desc, btnText, showChars = false) {
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    overlayBtn.textContent = btnText;
+    charSelectorEl.style.display = showChars ? "flex" : "none";
+    quickBtn.style.display = showChars ? "inline-block" : "none";
+    overlay.classList.remove("hidden");
+    updateTouchVisibility();
+  }
+
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+  }
+
+  function isPointOnRoad(x, y) {
+    if (!activeLevel) return false;
+    for (const r of activeLevel.roads) {
+      if (distToSegment(x, y, r.x1, r.y1, r.x2, r.y2) <= r.w / 2 - 4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function getCardinalHint(fromX, fromY, toX, toY) {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 110) return "O cheiro tá fortíssimo aqui perto!";
+    const vertical = Math.abs(dy) > 65 ? (dy < 0 ? "Norte" : "Sul") : "";
+    const horizontal = Math.abs(dx) > 65 ? (dx > 0 ? "Leste" : "Oeste") : "";
+    if (vertical && horizontal) return `Senti cheiro forte pro lado ${vertical}-${horizontal}!`;
+    return `O cheiro de gás vem do ${vertical || horizontal}!`;
+  }
+
+  function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy < cr * cr;
+  }
+
+  function collidesWithWorld(x, y, r) {
+    // Landmarks (estádio oval, chafariz, shopping em L, prédios)
+    for (const lm of activeLevel.landmarks || []) {
+      if (lm.type === "oval_stadium") {
+        const nx = (x - lm.x) / (lm.rx + r * 0.6);
+        const ny = (y - lm.y) / (lm.ry + r * 0.6);
+        if (nx * nx + ny * ny < 1) return true;
+      } else if (lm.type === "fountain") {
+        if (Math.hypot(x - lm.x, y - lm.y) < lm.r + r) return true;
+      } else if (lm.type === "l_building") {
+        // Parte horizontal e parte vertical do L
+        if (circleRectCollide(x, y, r, lm.x - lm.w / 2, lm.y - lm.h / 2, lm.w, lm.h * 0.48)) return true;
+        if (circleRectCollide(x, y, r, lm.x - lm.w / 2, lm.y - lm.h / 2, lm.w * 0.45, lm.h)) return true;
+      } else {
+        if (circleRectCollide(x, y, r, lm.x - lm.w / 2, lm.y - lm.h / 2, lm.w, lm.h)) return true;
+      }
+    }
+
+    // Rotatórias
+    for (const rb of activeLevel.roundabouts || []) {
+      if (Math.hypot(x - rb.x, y - rb.y) < r + rb.r - 4) return true;
+    }
+
+    // Lagos e córregos (exceto em cima de pontes)
+    const onBridge = (activeLevel.bridges || []).some(
+      (br) => Math.abs(x - br.x) <= br.w / 2 + 6 && Math.abs(y - br.y) <= br.h / 2 + 6
+    );
+    if (!onBridge) {
+      for (const lk of activeLevel.lakes || []) {
+        const nx = (x - lk.x) / (lk.rx + r * 0.4);
+        const ny = (y - lk.y) / (lk.ry + r * 0.4);
+        if (nx * nx + ny * ny < 1) return true;
+      }
+      for (const st of activeLevel.streams || []) {
+        for (let i = 0; i < st.pts.length - 1; i++) {
+          const p1 = st.pts[i];
+          const p2 = st.pts[i + 1];
+          if (distToSegment(x, y, p1.x, p1.y, p2.x, p2.y) < st.w / 2 + r * 0.4) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  function movePlayer(dt) {
+    let mx = 0;
+    let my = 0;
+    if (keys["w"] || keys["arrowup"]) my -= 1;
+    if (keys["s"] || keys["arrowdown"]) my += 1;
+    if (keys["a"] || keys["arrowleft"]) mx -= 1;
+    if (keys["d"] || keys["arrowright"]) mx += 1;
+
+    player.moving = mx !== 0 || my !== 0;
+
+    if (player.moving) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+      if (mx !== 0) player.facing = mx > 0 ? 1 : -1;
+      player.stepPhase += dt * 15;
+    }
+
+    const nextX = Math.max(24, Math.min(activeLevel.worldW - 24, player.x + mx * player.speed * dt));
+    if (!collidesWithWorld(nextX, player.y, player.r)) {
+      player.x = nextX;
+    }
+
+    const nextY = Math.max(24, Math.min(activeLevel.worldH - 24, player.y + my * player.speed * dt));
+    if (!collidesWithWorld(player.x, nextY, player.r)) {
+      player.y = nextY;
+    }
+
+    player.onSidewalk = !isPointOnRoad(player.x, player.y);
+    updateCamera();
+  }
+
+  function findNearestTarget() {
+    for (const tk of regionTasks) {
+      if (!tk.done) {
+        const d = Math.hypot(player.x - tk.x, player.y - tk.y);
+        if (d <= INTERACT_RADIUS) {
+          return {
+            type: "task",
+            obj: tk,
+            x: tk.x,
+            y: tk.y,
+            label: `TASK ${tk.label} [SEGURE ESPAÇO]`,
+            duration: 0.55,
+            color: "#38bdf8"
+          };
+        }
+      }
+    }
+
+    const allTasksDone = regionTasks.every((tk) => tk.done);
+
+    if (allTasksDone) {
+      for (const t of tramos) {
+        if (!t.valveClosed) {
+          const d = Math.hypot(player.x - t.valve.x, player.y - t.valve.y);
+          if (d <= INTERACT_RADIUS) {
+            return {
+              type: "valve",
+              obj: t,
+              x: t.valve.x,
+              y: t.valve.y,
+              label: `FECHAR ${t.valve.label} (${t.id}) [SEGURE ESPAÇO]`,
+              duration: 1.15,
+              color: "#ffd166"
+            };
+          }
+        }
+      }
+
+      const distLeak = Math.hypot(player.x - leakPoint.x, player.y - leakPoint.y);
+      if (distLeak <= INTERACT_RADIUS) {
+        return {
+          type: "leak",
+          obj: leakTramo,
+          x: leakPoint.x,
+          y: leakPoint.y,
+          label: leakTramo.valveClosed
+            ? "REMENDAR VAZAMENTO! [SEGURE ESPAÇO]"
+            : `ALTA PRESSÃO! Feche ${leakTramo.valve.label} antes!`,
+          duration: 1.5,
+          color: leakTramo.valveClosed ? "#06d6a0" : "#ff4d6d",
+          blocked: !leakTramo.valveClosed
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function updateInteractions(dt) {
+    const holding = Boolean(keys[" "] || keys["e"]);
+    const target = findNearestTarget();
+
+    if (!target) {
+      activeTarget = null;
+      interactProgress = 0;
+      return;
+    }
+
+    if (!activeTarget || activeTarget.type !== target.type || activeTarget.obj !== target.obj) {
+      activeTarget = target;
+      interactProgress = 0;
+    } else {
+      activeTarget = target;
+    }
+
+    if (holding) {
+      if (target.blocked) {
+        statusHintEl.textContent = `Perigo! Feche a ${leakTramo.valve.label} na rua antes de remendar!`;
+        return;
+      }
+
+      interactProgress += dt / target.duration;
+      scanTickTimer -= dt;
+      if (scanTickTimer <= 0) {
+        window.soundFX.playTone(target.type === "leak" ? 760 : 540, 0.05, "triangle", 0.05);
+        scanTickTimer = 0.18;
+      }
+
+      if (interactProgress >= 1) {
+        interactProgress = 0;
+        if (target.type === "task") {
+          const tk = target.obj;
+          window.RegionPuzzles.open(tk.taskType, tk.label, () => {
+            tk.done = true;
+            if (tk.tramoRef) tk.tramoRef.stationChecked = true;
+
+            const doneCount = regionTasks.filter((x) => x.done).length;
+            const totalCount = regionTasks.length;
+
+            if (doneCount < totalCount) {
+              statusHintEl.textContent = `Task concluída (${doneCount}/${totalCount})! Vá para a próxima estação/caixa marcada!`;
+              return;
+            }
+
+            // Todas as tasks da região concluídas!
+            if (storyMode && currentLevelIdx !== realLeakRegionIdx) {
+              hidePhone();
+              gameState = STATE.STAGE_CLEAR;
+              showOverlay(
+                "DIAGNÓSTICO CONCLUÍDO — ALARME FALSO!",
+                `${player.name} completou as ${totalCount} tasks em ${activeLevel.name.split(":")[1].trim()} e normalizou a rede! Não há vazamento real aqui — o problema está com outro técnico!`,
+                "IR PARA PRÓXIMO TÉCNICO",
+                false
+              );
+              return;
+            }
+
+            // É a região do vazamento real! Revela o tramo com vazamento
+            leakTramo.stationChecked = true;
+            window.soundFX.alarm();
+            statusHintEl.textContent = `VAZAMENTO CONFIRMADO no ${leakTramo.name}! Feche a ${leakTramo.valve.label} na pista!`;
+            showPhoneMessage(`Diagnóstico fechado, ${player.name}! O vazamento real é no ${leakTramo.name}! Corre pra pista e fecha a ${leakTramo.valve.label}!`);
+          });
+        } else if (target.type === "valve") {
+          target.obj.valveClosed = true;
+          window.soundFX.playTone(480, 0.14, "square", 0.07);
+          statusHintEl.textContent = target.obj.hasLeak
+            ? `${target.obj.valve.label} FECHADA! Tramo isolado. Siga o cheiro (PPM) e remende!`
+            : `${target.obj.valve.label} fechada, mas o vazamento não é nesse tramo!`;
+          if (target.obj.hasLeak) {
+            showPhoneMessage(`Tramo isolado! Agora segue o cheiro no detector e remenda o duto rápido!`);
+          }
+        } else if (target.type === "leak") {
+          openGaugeMinigame();
+        }
+      }
+    } else {
+      interactProgress = Math.max(0, interactProgress - dt * 2);
+    }
+  }
+
+  function completeStage() {
+    window.soundFX.repair();
+    hidePhone();
+    const isRealLeakSolved = !storyMode ? currentLevelIdx >= window.GAME_LEVELS.length - 1 : currentLevelIdx === realLeakRegionIdx;
+    const hasMore = storyMode
+      ? !isRealLeakSolved && dispatchQueuePos < dispatchQueue.length - 1
+      : currentLevelIdx < window.GAME_LEVELS.length - 1;
+
+    if (hasMore) {
+      gameState = STATE.STAGE_CLEAR;
+      showOverlay(
+        "VAZAMENTO REMENDADO!",
+        `Boa, ${player.name}! O ${leakTramo.name} foi isolado e reparado! Próxima viatura pronta!`,
+        storyMode ? "DIRIGIR PARA PRÓXIMA REGIÃO" : "PRÓXIMA FASE",
+        false
+      );
+    } else {
+      gameState = STATE.VICTORY;
+      window.soundFX.victory();
+      const rank = hearts >= 4 ? "S (EXCELÊNCIA MS GÁS)" : hearts >= 2 ? "A (OPERAÇÃO SEGURA)" : "B (NO LIMITE!)";
+      const mins = Math.floor(totalRunTime / 60);
+      const secs = Math.floor(totalRunTime % 60);
+      const bossName = (CHARACTERS[bossKey] || CHARACTERS.andre).name;
+      showOverlay(
+        "BOLETIM DE OCORRÊNCIA CONCLUÍDA!",
+        `Nota: ${rank} • Tempo: ${mins}m ${secs}s • Vidas: ${hearts}/${MAX_HEARTS}. ${bossName}: "Rede de Campo Grande 100% normalizada! Hoje o café é por conta da gerência!"`,
+        "JOGAR NOVAMENTE",
+        true
+      );
+    }
+  }
+
+  function updateCarsAndHazards(dt) {
+    for (const c of cars) {
+      const target = c.route[c.wpIdx];
+      const dx = target.x - c.x;
+      const dy = target.y - c.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 6) {
+        c.wpIdx += 1;
+        if (c.wpIdx >= c.route.length) {
+          c.x = c.route[0].x;
+          c.y = c.route[0].y;
+          c.wpIdx = 1;
+        }
+      } else {
+        c.angle = Math.atan2(dy, dx);
+        c.x += (dx / dist) * c.speed * dt;
+        c.y += (dy / dist) * c.speed * dt;
+      }
+
+      if (invulnTimer <= 0 && Math.hypot(player.x - c.x, player.y - c.y) < player.r + 18) {
+        applyDamage("Atropelado na avenida! Volte para a calçada quando vier carro!");
+      }
+    }
+
+    for (const h of activeLevel.hazards) {
+      const dist = Math.hypot(player.x - h.x, player.y - h.y);
+      if (invulnTimer <= 0 && dist < player.r + h.r - 3) {
+        applyDamage(`Área de risco (${h.label})!`);
+      }
+    }
+  }
+
+  function applyDamage(reason) {
+    hearts -= 1;
+    invulnTimer = 1.5;
+    interactProgress = 0;
+    window.soundFX.hit();
+    statusHintEl.textContent = reason;
+
+    if (hearts <= 0) {
+      hearts = 0;
+      hidePhone();
+      gameState = STATE.GAME_OVER;
+      window.soundFX.gameOver();
+      showOverlay(
+        "FIM DE JOGO!",
+        `${player.name} perdeu todas as vidas na pista antes de remendar o vazamento!`,
+        "TENTAR NOVAMENTE",
+        true
+      );
+    }
+  }
+
+  function update(dt) {
+    animTime += dt;
+
+    if (dialogueActive || window.RegionPuzzles.isOpen) return;
+
+    if (gaugeActive) {
+      gaugePos += gaugeDir * 115 * dt;
+      if (gaugePos >= 96) {
+        gaugePos = 96;
+        gaugeDir = -1;
+      } else if (gaugePos <= 4) {
+        gaugePos = 4;
+        gaugeDir = 1;
+      }
+      gaugeNeedle.style.left = `${gaugePos}%`;
+      return;
+    }
+
+    if (gameState === STATE.CGR) {
+      window.CGRScene.update(
+        dt,
+        keys,
+        openDispatchComputer,
+        (msg) => {
+          statusHintEl.textContent = msg;
+        },
+        () => {
+          showDialogueQueue([
+            {
+              charKey: bossKey,
+              title: `${CHARACTERS[bossKey].name} (GERÊNCIA)`,
+              text: "EITA! As 6 TVs estão apitando! Queda de pressão em Campo Grande! Preciso correr pro computador do Supervisório!"
+            }
+          ]);
+        }
+      );
+      return;
+    }
+
+    if (gameState === STATE.DRIVE) {
+      totalRunTime += dt;
+      window.DriveMinigame.update(
+        dt,
+        keys,
+        () => {
+          loadLevel(currentLevelIdx);
+          gameState = STATE.PLAYING;
+          updateTouchVisibility();
+        },
+        (msg) => {
+          statusHintEl.textContent = msg;
+        }
+      );
+      return;
+    }
+
+    if (gameState !== STATE.PLAYING) return;
+
+    totalRunTime += dt;
+
+    if (invulnTimer > 0) invulnTimer -= dt;
+
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      hidePhone();
+      gameState = STATE.GAME_OVER;
+      window.soundFX.gameOver();
+      showOverlay(
+        "TEMPO ESGOTADO!",
+        "A pressão da rede caiu demais antes do reparo. Tente ser mais rápido!",
+        "REINICIAR MISSÃO",
+        true
+      );
+      updateHUD(0);
+      return;
+    }
+
+    movePlayer(dt);
+    updateInteractions(dt);
+    updateCarsAndHazards(dt);
+
+    const dist = Math.hypot(player.x - leakPoint.x, player.y - leakPoint.y);
+    const proximity = Math.max(0, Math.min(1, 1 - dist / DETECT_MAX_DIST));
+
+    if (proximity > 0.12) {
+      beepTimer -= dt;
+      if (beepTimer <= 0) {
+        window.soundFX.beep(proximity);
+        beepTimer = 0.92 - proximity * 0.78;
+      }
+    }
+
+    if ((leakTramo.valveClosed || proximity >= 0.72) && Math.random() < 0.45) {
+      particles.push({
+        x: leakPoint.x + (Math.random() - 0.5) * 14,
+        y: leakPoint.y + (Math.random() - 0.5) * 14,
+        vy: -24 - Math.random() * 20,
+        r: 4 + Math.random() * 6,
+        alpha: 0.78
+      });
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.y += p.vy * dt;
+      p.r += dt * 7;
+      p.alpha -= dt * 0.7;
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    updateHUD(proximity);
+  }
+
+  function updateHUD(proximity) {
+    heartsEl.innerHTML = "";
+    for (let i = 0; i < MAX_HEARTS; i++) {
+      const span = document.createElement("span");
+      span.textContent = "❤️";
+      if (i >= hearts) span.className = "heart-lost";
+      heartsEl.appendChild(span);
+    }
+
+    if (activeLevel) {
+      stageTitleEl.textContent = activeLevel.name;
+      const pct = (currentLevelIdx / (window.GAME_LEVELS.length - 1)) * 100;
+      progressFillEl.style.width = `${pct}%`;
+
+      stopEls.forEach((el, idx) => {
+        el.classList.remove("active", "done");
+        if (idx < currentLevelIdx) el.classList.add("done");
+        else if (idx === currentLevelIdx) el.classList.add("active");
+      });
+    }
+
+    const doneTasks = regionTasks.filter((tk) => tk.done).length;
+    const totalTasks = regionTasks.length || 1;
+    const step1Done = doneTasks >= totalTasks;
+    const step2Done = Boolean(leakTramo && leakTramo.valveClosed);
+
+    step1El.textContent = `1. Tasks da Região (${doneTasks}/${totalTasks})`;
+    step1El.className = step1Done ? "step-pill done" : "step-pill active";
+    step2El.className = step2Done ? "step-pill done" : step1Done ? "step-pill active" : "step-pill";
+    step3El.className = step2Done ? "step-pill active" : "step-pill";
+
+    const ppmPct = Math.round(proximity * 100);
+    ppmBarEl.style.width = `${ppmPct}%`;
+    ppmValueEl.textContent = `${ppmPct}%`;
+    if (ppmPct > 80) ppmBarEl.style.backgroundColor = "#ff4d6d";
+    else if (ppmPct > 45) ppmBarEl.style.backgroundColor = "#ffd166";
+    else ppmBarEl.style.backgroundColor = "#06d6a0";
+
+    const secs = Math.ceil(timeLeft);
+    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+    const ss = String(secs % 60).padStart(2, "0");
+    timerValueEl.textContent = `${mm}:${ss}`;
+    timerValueEl.classList.toggle("danger", secs <= 15);
+
+    if (zoneBadgeEl) {
+      if (player.onSidewalk) {
+        zoneBadgeEl.textContent = "CALÇADA / PARQUE (SEGURO)";
+        zoneBadgeEl.className = "zone-badge safe";
+      } else {
+        zoneBadgeEl.textContent = "MEIO DA AVENIDA (ATENÇÃO!)";
+        zoneBadgeEl.className = "zone-badge danger";
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (gameState === STATE.CGR || gameState === STATE.DISPATCH) {
+      window.CGRScene.draw(ctx, CHARACTERS);
+      return;
+    }
+
+    if (gameState === STATE.DRIVE) {
+      window.DriveMinigame.draw(ctx);
+      return;
+    }
+
+    if (!activeLevel) return;
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // 1. Terreno urbano contínuo
+    ctx.fillStyle = groundPattern;
+    ctx.fillRect(0, 0, activeLevel.worldW, activeLevel.worldH);
+
+    // 2. Parques orgânicos (Lago do Amor, Praça Ary Coelho, Parque das Nações)
+    for (const pk of activeLevel.parks || []) drawPark(pk);
+
+    // 3. Avenidas (meio-fio + asfalto + faixa amarela + nome da via)
+    drawRoads();
+
+    // 4. Lagos e Córregos sinuosos + Pontes
+    drawWaterAndBridges();
+
+    // 5. Rotatórias (Coca-Cola, Obelisco, Trevo 262)
+    drawRoundabouts();
+
+    // 6. Tubulação dos tramos e Válvulas
+    for (const t of tramos) drawTramoPipe(t);
+    for (const t of tramos) drawValve(t);
+
+    if (leakTramo.valveClosed || Math.hypot(player.x - leakPoint.x, player.y - leakPoint.y) < 120) {
+      drawLeakSpot();
+    }
+
+    // 7. Marcos reais de Campo Grande (Morenão oval, Shopping em L, Chafariz, Tanques, Sedes)
+    for (const lm of activeLevel.landmarks || []) drawLandmark(lm);
+
+    // 8. Ipês floridos
+    for (const tr of activeLevel.trees || []) drawIpeTree(tr);
+
+    // 9. Estações e Caixas de Tasks
+    for (const t of tramos) drawStation(t);
+    for (const tk of regionTasks) {
+      if (!tk.done) {
+        const pulseY = tk.y - 24 + Math.sin(animTime * 6) * 3;
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "bold 12px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText("▼", tk.x, pulseY);
+      }
+      if (!tk.tramoRef) {
+        ctx.fillStyle = tk.done ? "#06d6a0" : "#0077b6";
+        ctx.fillRect(tk.x - 10, tk.y - 10, 20, 20);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tk.x - 10, tk.y - 10, 20, 20);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 8px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText("AUX", tk.x, tk.y + 3);
+      }
+    }
+
+    // 10. Zonas de risco
+    for (const h of activeLevel.hazards) drawHazard(h);
+
+    // 11. Partículas de gás
+    for (const p of particles) {
+      ctx.fillStyle = `rgba(114, 239, 221, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 12. Moradores (NPCs)
+    for (const npc of activeLevel.npcs) {
+      drawNPC(npc);
+      const d = Math.hypot(player.x - npc.x, player.y - npc.y);
+      if (d <= NPC_RADIUS) {
+        const hint = getCardinalHint(npc.x, npc.y, leakPoint.x, leakPoint.y);
+        drawSpeechBubble(npc.x, npc.y - 30, hint, "#ffffff", "#101726");
+      }
+    }
+
+    // 13. Carros com faróis alinhados às rotas
+    for (const c of cars) drawCar(c);
+
+    // 14. Jogador
+    drawPlayer();
+
+    // 15. Prompt de interação
+    if (activeTarget && gameState === STATE.PLAYING) {
+      drawSpeechBubble(activeTarget.x, activeTarget.y - 34, activeTarget.label, activeTarget.color, "#09131d");
+      if (interactProgress > 0) {
+        const barW = 76;
+        const barH = 8;
+        const bx = player.x - barW / 2;
+        const by = player.y - 78;
+        ctx.fillStyle = "#0f1726";
+        ctx.fillRect(bx, by, barW, barH);
+        ctx.fillStyle = activeTarget.color;
+        ctx.fillRect(bx + 1, by + 1, (barW - 2) * Math.min(1, interactProgress), barH - 2);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, barW, barH);
+      }
+    }
+
+    ctx.restore();
+
+    // 16. Minimapa no canto inferior esquerdo
+    drawMinimap();
+  }
+
+  function drawPark(pk) {
+    ctx.save();
+    ctx.fillStyle = pk.color;
+    ctx.beginPath();
+    ctx.ellipse(pk.x, pk.y, pk.rx, pk.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2d6a4f";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    if (pk.trail) {
+      ctx.strokeStyle = "rgba(214, 204, 180, 0.25)";
+      ctx.lineWidth = 5;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.ellipse(pk.x, pk.y, pk.rx * 0.72, pk.ry * 0.68, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = "rgba(134, 239, 172, 0.75)";
+    ctx.font = "bold 11px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(pk.label, pk.x, pk.y - pk.ry + 18);
+    ctx.restore();
+  }
+
+  function drawRoads() {
+    ctx.save();
+    ctx.lineCap = "round";
+    // Meio-fio
+    for (const r of activeLevel.roads) {
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = r.w + 10;
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+    }
+    // Asfalto
+    for (const r of activeLevel.roads) {
+      ctx.strokeStyle = "#19202d";
+      ctx.lineWidth = r.w;
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+    }
+    // Faixa central amarela
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.38)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([18, 16]);
+    for (const r of activeLevel.roads) {
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Nome das avenidas
+    ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.font = "bold 10px Courier New";
+    ctx.textAlign = "center";
+    for (const r of activeLevel.roads) {
+      const mx = (r.x1 + r.x2) / 2;
+      const my = (r.y1 + r.y2) / 2;
+      ctx.fillText(r.name, mx, my - r.w / 2 - 8);
+    }
+    ctx.restore();
+  }
+
+  function drawWaterAndBridges() {
+    // Córregos sinuosos
+    for (const st of activeLevel.streams || []) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#0c4a6e";
+      ctx.lineWidth = st.w;
+      ctx.beginPath();
+      st.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Lagos orgânicos
+    for (const lk of activeLevel.lakes || []) {
+      ctx.save();
+      ctx.fillStyle = "#0c4a6e";
+      ctx.beginPath();
+      ctx.ellipse(lk.x, lk.y, lk.rx, lk.ry, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "bold 10px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lk.label, lk.x, lk.y + 4);
+      ctx.restore();
+    }
+
+    // Pontes
+    for (const br of activeLevel.bridges || []) {
+      ctx.save();
+      ctx.translate(br.x, br.y);
+      ctx.rotate(br.angle || 0);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(-br.w / 2, -br.h / 2, br.w, br.h);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-br.w / 2, -br.h / 2, br.w, br.h);
+      ctx.restore();
+    }
+  }
+
+  function drawRoundabouts() {
+    for (const rb of activeLevel.roundabouts || []) {
+      ctx.fillStyle = "#1e3d2f";
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, rb.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      if (rb.obelisk) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.moveTo(rb.x, rb.y - 20);
+        ctx.lineTo(rb.x - 7, rb.y + 10);
+        ctx.lineTo(rb.x + 7, rb.y + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(rb.label, rb.x, rb.y + rb.r + 12);
+    }
+  }
+
+  function drawLandmark(lm) {
+    ctx.save();
+    if (lm.type === "oval_stadium") {
+      // Estádio Morenão oval
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(lm.x + 6, lm.y + 8, lm.rx, lm.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#475569";
+      ctx.beginPath();
+      ctx.ellipse(lm.x, lm.y, lm.rx, lm.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = "#15803d";
+      ctx.beginPath();
+      ctx.ellipse(lm.x, lm.y, lm.rx * 0.65, lm.ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(lm.x - lm.rx * 0.45, lm.y - lm.ry * 0.38, lm.rx * 0.9, lm.ry * 0.76);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 10px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lm.label, lm.x, lm.y + lm.ry + 14);
+    } else if (lm.type === "fountain") {
+      // Chafariz da Praça Ary Coelho
+      ctx.fillStyle = "#475569";
+      ctx.beginPath();
+      ctx.arc(lm.x, lm.y, lm.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.arc(lm.x, lm.y, lm.r - 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#bae6fd";
+      ctx.beginPath();
+      ctx.arc(lm.x, lm.y, 8 + Math.sin(animTime * 6) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lm.label, lm.x, lm.y + lm.r + 12);
+    } else if (lm.type === "l_building") {
+      // Shopping Campo Grande em L + estacionamento
+      const lx = lm.x - lm.w / 2;
+      const ly = lm.y - lm.h / 2;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(lx + lm.w * 0.45, ly + lm.h * 0.48, lm.w * 0.55, lm.h * 0.52);
+      ctx.strokeStyle = "rgba(255,255,255,0.2)";
+      for (let vx = lx + lm.w * 0.52; vx < lx + lm.w - 8; vx += 18) {
+        ctx.strokeRect(vx, ly + lm.h * 0.58, 12, 22);
+      }
+
+      ctx.fillStyle = lm.color;
+      ctx.fillRect(lx, ly, lm.w, lm.h * 0.48);
+      ctx.fillRect(lx, ly, lm.w * 0.45, lm.h);
+      ctx.fillStyle = lm.roof;
+      ctx.fillRect(lx + 6, ly + 6, lm.w - 12, lm.h * 0.48 - 12);
+      ctx.fillRect(lx + 6, ly + 6, lm.w * 0.45 - 12, lm.h - 12);
+
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 10px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lm.label, lm.x, ly + 26);
+    } else if (lm.type === "industrial") {
+      const lx = lm.x - lm.w / 2;
+      const ly = lm.y - lm.h / 2;
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fillRect(lx + 5, ly + 6, lm.w, lm.h);
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(lx, ly, lm.w * 0.65, lm.h);
+      ctx.strokeStyle = "#64748b";
+      for (let sx = lx + 12; sx < lx + lm.w * 0.62; sx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(sx, ly + 6);
+        ctx.lineTo(sx, ly + lm.h - 6);
+        ctx.stroke();
+      }
+      // Tanques cilíndricos
+      for (let t = 0; t < (lm.tanks || 2); t++) {
+        const tx = lx + lm.w * 0.82;
+        const ty = ly + 26 + t * 38;
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath();
+        ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lm.label, lm.x, ly + lm.h + 13);
+    } else {
+      // Prédio institucional único
+      const lx = lm.x - lm.w / 2;
+      const ly = lm.y - lm.h / 2;
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fillRect(lx + 5, ly + 6, lm.w, lm.h);
+      ctx.fillStyle = lm.color;
+      ctx.fillRect(lx, ly, lm.w, lm.h);
+      ctx.fillStyle = lm.roof;
+      ctx.fillRect(lx + 8, ly + 8, lm.w - 16, lm.h - 16);
+      ctx.fillStyle = "rgba(16, 23, 38, 0.85)";
+      ctx.fillRect(lm.x - 58, lm.y - 8, 116, 16);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 10px Courier New";
+      ctx.textAlign = "center";
+      ctx.fillText(lm.label, lm.x, lm.y + 3);
+    }
+    ctx.restore();
+  }
+
+  function drawIpeTree(tr) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.arc(tr.x + 3, tr.y + 4, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1b4332";
+    ctx.beginPath();
+    ctx.arc(tr.x, tr.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tr.ipe || "#facc15";
+    ctx.beginPath();
+    ctx.arc(tr.x - 4, tr.y - 3, 5, 0, Math.PI * 2);
+    ctx.arc(tr.x + 4, tr.y + 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawTramoPipe(t) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (t.stationChecked) {
+      ctx.strokeStyle = t.valveClosed ? "#475569" : t.hasLeak ? "#ff4d6d" : t.color;
+      ctx.globalAlpha = t.hasLeak && !t.valveClosed ? 0.6 + Math.sin(animTime * 8) * 0.25 : 0.5;
+      ctx.lineWidth = 6;
+    } else {
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      ctx.lineWidth = 4;
+    }
+    ctx.beginPath();
+    t.pipePath.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStation(t) {
+    const s = t.station;
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(s.x - 12, s.y - 10, 24, 22);
+    ctx.fillStyle = t.stationChecked ? (t.hasLeak ? "#ff4d6d" : "#06d6a0") : "#0077b6";
+    ctx.fillRect(s.x - 13, s.y - 12, 26, 22);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(s.x - 13, s.y - 12, 26, 22);
+    ctx.fillStyle = "#0b132b";
+    ctx.fillRect(s.x - 9, s.y - 9, 18, 8);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 8px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(s.label, s.x, s.y + 7);
+
+    if (t.stationChecked) {
+      const info = `${t.pressure} | ${t.temp}`;
+      drawSpeechBubble(s.x, s.y - 22, info, t.hasLeak ? "#ff4d6d" : "#101726", t.hasLeak ? "#ffffff" : "#06d6a0");
+    }
+  }
+
+  function drawValve(t) {
+    const v = t.valve;
+    ctx.fillStyle = "#0e131d";
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = t.valveClosed ? "#06d6a0" : t.stationChecked && t.hasLeak ? "#ff4d6d" : "#ffd166";
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#101726";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(v.x - 7, v.y);
+    ctx.lineTo(v.x + 7, v.y);
+    ctx.moveTo(v.x, v.y - 7);
+    ctx.lineTo(v.x, v.y + 7);
+    ctx.stroke();
+
+    ctx.fillStyle = t.valveClosed ? "#06d6a0" : "#ffd166";
+    ctx.font = "bold 9px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(t.valveClosed ? `${v.label} (OFF)` : v.label, v.x, v.y + 23);
+  }
+
+  function drawLeakSpot() {
+    ctx.strokeStyle = leakTramo.valveClosed ? "#06d6a0" : "#ff4d6d";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(leakPoint.x, leakPoint.y, 15 + Math.sin(animTime * 10) * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = leakTramo.valveClosed ? "#ffd166" : "#ff4d6d";
+    ctx.beginPath();
+    ctx.arc(leakPoint.x, leakPoint.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawHazard(h) {
+    const pulse = 1 + Math.sin(animTime * 8) * 0.14;
+    ctx.fillStyle = "rgba(255, 77, 109, 0.25)";
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r * 1.4 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff9f1c";
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y - 11);
+    ctx.lineTo(h.x - 9, h.y + 9);
+    ctx.lineTo(h.x + 9, h.y + 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 9px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(h.label, h.x, h.y - 14);
+  }
+
+  function drawNPC(npc) {
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(npc.x, npc.y + 11, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f4a261";
+    ctx.fillRect(npc.x - 6, npc.y - 2, 12, 13);
+    ctx.fillStyle = "#ffcdb2";
+    ctx.beginPath();
+    ctx.arc(npc.x, npc.y - 8, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 9px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(npc.name, npc.x, npc.y + 22);
+  }
+
+  function drawCar(c) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angle || 0);
+
+    // Farol
+    const grad = ctx.createLinearGradient(c.w / 2, 0, c.w / 2 + 75, 0);
+    grad.addColorStop(0, "rgba(255, 243, 176, 0.36)");
+    grad.addColorStop(1, "rgba(255, 243, 176, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(c.w / 2, -8);
+    ctx.lineTo(c.w / 2 + 75, -22);
+    ctx.lineTo(c.w / 2 + 75, 22);
+    ctx.lineTo(c.w / 2, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(-c.w / 2 + 3, -c.h / 2 + 4, c.w, c.h);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    ctx.fillStyle = "#bde0fe";
+    ctx.fillRect(c.w / 2 - 14, -c.h / 2 + 3, 9, c.h - 6);
+    ctx.fillStyle = "#ff4d6d";
+    ctx.fillRect(-c.w / 2, -c.h / 2 + 2, 3, 5);
+    ctx.fillRect(-c.w / 2, c.h / 2 - 7, 3, 5);
+
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) return;
+
+    const bob = player.moving ? Math.abs(Math.sin(player.stepPhase)) * 3 : 0;
+    const tilt = player.moving ? Math.sin(player.stepPhase) * 0.06 : 0;
+
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y + 14, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spriteH = 54;
+    const charObj = CHARACTERS[selectedCharKey];
+    const aspect = charObj && charObj.loaded && charObj.img.naturalHeight > 0
+      ? charObj.img.naturalWidth / charObj.img.naturalHeight
+      : 0.45;
+    const spriteW = Math.round(spriteH * aspect);
+
+    ctx.save();
+    ctx.translate(player.x, player.y + 12 - bob);
+    ctx.rotate(tilt);
+    ctx.scale(player.facing, 1);
+
+    if (charObj && charObj.loaded) {
+      ctx.drawImage(charObj.img, -spriteW / 2, -spriteH, spriteW, spriteH);
+    } else {
+      ctx.fillStyle = "#0077b6";
+      ctx.fillRect(-10, -34, 20, 34);
+    }
+    ctx.restore();
+
+    const tagW = 58;
+    const tagH = 14;
+    const tagX = player.x - tagW / 2;
+    const tagY = player.y - spriteH - 10 - bob;
+
+    ctx.fillStyle = "#101726";
+    ctx.fillRect(tagX, tagY, tagW, tagH);
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tagX, tagY, tagW, tagH);
+
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "bold 10px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(player.name, player.x, tagY + 10);
+  }
+
+  function drawMinimap() {
+    const mw = 172;
+    const mh = 104;
+    const mx = 12;
+    const my = canvas.height - mh - 12;
+    const sx = mw / activeLevel.worldW;
+    const sy = mh / activeLevel.worldH;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 16, 28, 0.85)";
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mx, my, mw, mh);
+
+    // Avenidas no minimapa
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 3;
+    for (const r of activeLevel.roads) {
+      ctx.beginPath();
+      ctx.moveTo(mx + r.x1 * sx, my + r.y1 * sy);
+      ctx.lineTo(mx + r.x2 * sx, my + r.y2 * sy);
+      ctx.stroke();
+    }
+
+    // Lagos no minimapa
+    ctx.fillStyle = "#0284c7";
+    for (const lk of activeLevel.lakes || []) {
+      ctx.beginPath();
+      ctx.ellipse(mx + lk.x * sx, my + lk.y * sy, lk.rx * sx, lk.ry * sy, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Tasks pendentes no minimapa
+    for (const tk of regionTasks) {
+      ctx.fillStyle = tk.done ? "#06d6a0" : "#38bdf8";
+      ctx.fillRect(mx + tk.x * sx - 3, my + tk.y * sy - 3, 6, 6);
+    }
+
+    // Válvulas no minimapa
+    for (const t of tramos) {
+      ctx.fillStyle = t.valveClosed ? "#06d6a0" : "#ffd166";
+      ctx.beginPath();
+      ctx.arc(mx + t.valve.x * sx, my + t.valve.y * sy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Jogador no minimapa
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(mx + player.x * sx, my + player.y * sy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSpeechBubble(x, y, text, bg, fg) {
+    ctx.font = "bold 10px Courier New";
+    const padding = 7;
+    const width = ctx.measureText(text).width + padding * 2;
+    const bx = Math.max(8, Math.min(activeLevel.worldW - width - 8, x - width / 2));
+    const by = Math.max(8, y - 20);
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(bx, by, width, 20);
+    ctx.strokeStyle = "#101726";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, by, width, 20);
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = "left";
+    ctx.fillText(text, bx + padding, by + 13);
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0);
+    lastTimestamp = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();

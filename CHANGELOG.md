@@ -1,0 +1,83 @@
+# CHANGELOG — Jogo_MS_Gas
+
+## 2026-12-15 (v10)
+- **+4 Tasks (15 no total):** Adicionadas **Zerar Sensor**, **Soldar Junta**, **Igualar Manômetros** e **Trocar Bateria** em `src/puzzles.js`.
+- **Diálogos com Voz Retrô + CGR Viva:** Colegas **Malu** e **Gomes** visíveis na Sala CGR, diálogos pré-café e efeito de texto digitando com barulhinhos de fala (`voiceBlip`).
+- **Controles Touch Mobile + PC:** Joystick virtual e botão `AGIR` com detecção automática de toque e botão `📱` no HUD, mantendo mouse e teclado no PC.
+
+## 2026-12-15 (v9.2)
+- **Novos Personagens:** Adicionadas caricaturas pixel art 16-bit de **Eduardo** e **Claudenis**, totalizando 18 personagens selecionáveis.
+
+## 2026-12-15 (v9.1)
+- **Mais Variação de Tasks (`src/puzzles.js`):** Adicionados mais 6 minigames estilo Among Us da área de gás (**Teste da Espuma**, **Dosar Odorizante**, **Apertar Flange em Cruz**, **Quadro Elétrico**, **Sintonizar Rádio CGR** e **Girar Volante de Purga**), totalizando **11 tasks aleatórias**.
+
+## 2026-12-15 (v9)
+- **Tasks Estilo Among Us (`src/puzzles.js`):** 5 minigames interativos da área de gás (**Ligar Fios do Sensor**, **Limpar Filtro de Gás**, **Calibrar 4 Válvulas (Sliders)**, **Código SCADAFlex** e **Painel de Segurança**).
+- **Aleatoriedade e Investigação Completa (`src/game.js`):** Quantidade (`2` a `4` tasks) e tipos sorteados aleatoriamente por fase; contador `1. Tasks da Região (X/Y)` no HUD; o veredito (alarme falso vs vazamento real) só sai após concluir todas as tasks da região.
+
+## 2026-12-15 (v8.5)
+- **Personagens:** Personagem anterior renomeado para **Augusto** e adicionado o novo **Fernando** (cabelo curto sem chapéu, óculos escuros e echarpe roxa), totalizando 16 personagens selecionáveis.
+
+## 2026-12-14 (v8.4)
+- **Tela Cheia e Auto-Encaixe:** Adicionado botão de Tela Cheia (`⛶` / tecla `F`) e layout flexível responsivo que encaixa o jogo automaticamente em qualquer resolução ou nível de zoom do navegador.
+- **Novos Personagens:** Adicionadas caricaturas pixel art 16-bit de **Fernando** e **Gabira**, totalizando 15 personagens selecionáveis.
+
+## 2026-12-14 (v8.3)
+- **Nova Personagem:** Adicionada caricatura pixel art 16-bit da **Malu** (com a caneca da MS Gás!), totalizando 13 personagens selecionáveis.
+
+## 2026-12-14 (v8.2)
+- **Novos Personagens:** Adicionadas caricaturas pixel art 16-bit da **Raissa** e do **Gomes**, totalizando 12 personagens selecionáveis.
+
+## 2026-12-14 (v8.1)
+- **Novo Personagem:** Adicionada caricatura pixel art 16-bit do **Gustavo** (com cabeça gigante!), totalizando 10 personagens selecionáveis.
+
+## 2026-12-14 (v8)
+- **Mistério do Vazamento Real:** A cada partida no Modo História, apenas 1 das 3 regiões tem o vazamento real; as outras 2 revelam alarme falso/pico de consumo após o puzzle da Estação e passam para o próximo técnico.
+- **Puzzles Temáticos por Região (`src/puzzles.js`):**
+  - *UFMS / Pioneiros:* Equalizar 3 registros (`A`, `B`, `C`) na faixa verde.
+  - *Centro / Afonso Pena:* Repetir sequência de 3 luzes no painel digital.
+  - *Indubrasil / BR-262:* Ajustar regulador de pressão (`- 0.5` / `+ 0.5`) até o alvo.
+
+## 2026-12-14 (v7)
+- **Diálogos RPG Retrô:** Caixa de diálogo com retrato na Sala CGR e falas personalizadas dos técnicos ao serem despachados.
+- **3 Rotas na Viatura + Reclamações no Trânsito:** `Av. Costa e Silva`, `Av. Afonso Pena` e `Rodovia BR-262` (com caminhões e acostamento de terra), com balões do técnico reclamando do trânsito.
+- **Experiência em Campo:** Banner de chegada na região, minigame rápido de manômetro (faixa verde 2x) para vedar o vazamento e Boletim Final da Ocorrência com ranking (`S`, `A`, `B`).
+
+## 2026-12-14 (v6)
+- **Geografia Real de Campo Grande (`1680x1020` + Câmera + Minimapa):**
+  - Removida a grade 4x3 quadrada; agora as avenidas (incluindo diagonais como **BR-262**, **Altos da Afonso Pena** e **Saída Pioneiros**) cortam terreno urbano contínuo.
+  - Adicionados marcos reais em estilo retrô: **Estádio Morenão** (oval), **Lago do Amor** (orgânico com ponte), **Praça Ary Coelho** (com chafariz), **Parque das Nações Indígenas** + **Córrego Prosa**, **Shopping CG** (em L com estacionamento), **Obelisco** e **Termelétrica/Carandá** com tanques.
+  - Adicionado **Minimapa** no canto inferior esquerdo e carros seguindo rotas por waypoints.
+
+## 2026-12-14 (v5)
+- **Sala CGR (`src/cgr_scene.js`):** Visual retrô bonitinho fiel às fotos reais (6 TVs distintas, maletas PRESYS, janela com carro vermelho fora, ar-condicionado e armário).
+- **Mapa Interativo de Campo Grande (`src/dispatch_ui.js`):** Regiões piscando no mapa, seleção por clique nas caricaturas dos técnicos e escolha de qual técnico controlar.
+- **Viatura (`src/drive_minigame.js`):** Pista com canteiro central, ipês amarelos/roxos e postes noturnos.
+- **Geografia de Campo Grande (`src/levels.js` + `src/game.js`):** Adicionados Lago do Amor / Córregos Prosa e Imbirussu com pontes, rotatórias (Obelisco, Coca-Cola, Trevo 262) e canteiros centrais arborizados.
+
+## 2026-12-14 (v4)
+- **Modo História (Lore em Campo Grande - MS):**
+  - **Ato 1 (`src/cgr_scene.js`):** Sala da Gerência / CGR inspirada nas fotos reais (6 TVs na parede, café, mesas), com café -> alarme nas TVs -> acesso ao computador.
+  - **Ato 2 (`src/dispatch_ui.js`):** Painel Supervisório com mapa de Campo Grande - MS (`UFMS / Pioneiros`, `Centro / Afonso Pena`, `Indubrasil / BR-262`) e despacho dos técnicos.
+  - **Ato 3 (`src/drive_minigame.js` + `src/audio.js`):** Minigame da viatura MS Gás desviando de obstáculos com trilha sonora emocionante.
+  - **Ato 4 (`src/game.js` + `src/levels.js`):** Widget de celular recebendo mensagens do chefe escolhido + fases ambientadas em regiões e locais reais de Campo Grande.
+
+## 2026-12-14 (v3.3)
+- **Novo Personagem:** Adicionada caricatura pixel art 16-bit do **Raul** (uniformizado da MS Gás), totalizando 9 personagens selecionáveis.
+
+## 2026-12-14 (v3.2)
+- **Novo Personagem:** Adicionada caricatura pixel art 16-bit do **Elvis**, totalizando 8 personagens selecionáveis.
+
+## 2026-12-14 (v3.1)
+- **Novos Personagens:** Adicionadas caricaturas pixel art 16-bit de **Mateus**, **Sergio** (com gorro de Natal), **Ademir** (com chapéu branco de estrela) e **João**, totalizando 7 personagens selecionáveis.
+
+## 2026-12-14 (v3)
+- **Correção de Bug:** Corrigido `playerStart` da Fase 3 (que nascia dentro do prédio `PORTARIA`) e validado spawn livre em todas as fases.
+- **Seleção de Personagem:** Adicionados **André**, **Valdir** e **Felipe** em caricatura pixel art 16-bit no menu inicial.
+- **Mecânica Elaborada em 3 Passos:**
+  1. Checar Estações na calçada para ler Pressão (`bar`) e Temperatura (`°C`) e identificar o tramo com queda.
+  2. Fechar a Válvula do tramo no meio da rua (desviando dos carros).
+  3. Localizar o ponto exato pelo cheiro (PPM) e remendar o vazamento.
+
+## 2026-12-14 (v2)
+- Visual noturno com calçadas, postes de luz, faróis e caricatura pixel art.

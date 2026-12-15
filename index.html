@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MS Gás — Crise em Campo Grande</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="hearts" id="hearts" aria-label="Vidas"></div>
+        <div class="brand-badge">MS GÁS</div>
+        <div class="zone-badge safe" id="zoneBadge">CGR / CALÇADA</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="progress-title" id="stageTitle">SALA DA GERÊNCIA (CGR)</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-stops">
+            <span class="stop active" data-stage="1">1</span>
+            <span class="stop" data-stage="2">2</span>
+            <span class="stop" data-stage="3">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="detector-box">
+          <span class="detector-label">CHEIRO (PPM)</span>
+          <div class="detector-bar-bg">
+            <div class="detector-bar-fill" id="ppmBar"></div>
+          </div>
+          <span class="detector-value" id="ppmValue">0%</span>
+        </div>
+        <div class="timer-box" id="timerValue">01:50</div>
+        <button class="mute-btn" id="muteBtn" title="Silenciar/Ativar Som (M)">🔊</button>
+        <button class="mute-btn" id="touchToggleBtn" title="Mostrar/Ocultar Controles Mobile">📱</button>
+        <button class="mute-btn" id="fullscreenBtn" title="Tela Cheia (F)">⛶</button>
+      </div>
+    </header>
+
+    <div class="mission-strip" id="missionStrip">
+      <span class="step-pill active" id="step1">1. Checar Estações (Calçada)</span>
+      <span class="step-arrow">➜</span>
+      <span class="step-pill" id="step2">2. Fechar Válvula do Tramo (Rua)</span>
+      <span class="step-arrow">➜</span>
+      <span class="step-pill" id="step3">3. Achar pelo Cheiro e Remendar</span>
+    </div>
+
+    <main class="canvas-wrapper">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <!-- Controles Virtuais Mobile (Joystick + Botão de Ação) -->
+      <div class="touch-controls hidden" id="touchControls">
+        <div class="joy-base" id="joyBase">
+          <div class="joy-stick" id="joyStick"></div>
+        </div>
+        <button class="touch-action-btn" id="touchActionBtn" type="button">AGIR<br><small>ESPAÇO</small></button>
+      </div>
+
+      <!-- Banner de Chegada na Região -->
+      <div class="region-banner hidden" id="regionBanner">
+        <div class="banner-sub">CAMPO GRANDE • MS GÁS EMERGÊNCIA</div>
+        <div class="banner-title" id="regionBannerTitle">UFMS / PIONEIROS</div>
+        <div class="banner-tech" id="regionBannerTech">Técnico em campo: MATEUS</div>
+      </div>
+
+      <!-- Caixa de Diálogo RPG Retrô -->
+      <div class="dialogue-box hidden" id="dialogueBox">
+        <img id="dialogueImg" src="assets/andre_sprite.png" alt="Personagem">
+        <div class="dialogue-content">
+          <div class="dialogue-name" id="dialogueName">ANDRÉ</div>
+          <div class="dialogue-text" id="dialogueText">...</div>
+        </div>
+        <div class="dialogue-next">[ESPAÇO / CLIQUE] ▶</div>
+      </div>
+
+      <!-- Minigame Rápido do Manômetro (Remendo) -->
+      <div class="overlay hidden" id="gaugeOverlay">
+        <div class="gauge-card">
+          <h2>VEDAÇÃO DO DUTO — MANÔMETRO</h2>
+          <p>Aperte <kbd>ESPAÇO</kbd> ou clique em <strong>VEDAR</strong> quando o ponteiro estiver na faixa verde! (<span id="gaugeHits">0</span>/2)</p>
+          <div class="gauge-track">
+            <div class="gauge-zone"></div>
+            <div class="gauge-needle" id="gaugeNeedle"></div>
+          </div>
+          <button class="primary-btn" id="gaugeBtn" type="button">VEDAR AGORA [ESPAÇO]</button>
+        </div>
+      </div>
+
+      <!-- Puzzle Temático da Estação por Região -->
+      <div class="overlay hidden" id="puzzleOverlay">
+        <div class="puzzle-card">
+          <h2 id="puzzleTitle">ESTAÇÃO</h2>
+          <p id="puzzleDesc">...</p>
+          <div id="puzzleBody"></div>
+          <div class="puzzle-status" id="puzzleStatus"></div>
+        </div>
+      </div>
+
+      <!-- Celular do Técnico recebendo mensagens do Chefe -->
+      <div class="phone-toast hidden" id="phoneToast">
+        <div class="phone-header">
+          <img id="phoneBossImg" src="assets/andre_sprite.png" alt="Chefe">
+          <div>
+            <div class="phone-sender" id="phoneSender">ANDRÉ (GERÊNCIA)</div>
+            <div class="phone-status">online • WhatsApp MS Gás</div>
+          </div>
+        </div>
+        <div class="phone-msg" id="phoneMsg">Chegou no local? A pressão tá caindo!</div>
+      </div>
+
+      <!-- Painel do Computador Supervisório (Mapa Interativo de Campo Grande) -->
+      <div class="overlay hidden" id="dispatchOverlay">
+        <div class="dispatch-card">
+          <div class="dispatch-header">
+            <span>SCADAFlex • MAPA DE CAMPO GRANDE - MS</span>
+            <span class="alarm-badge">⚠ CLIQUE NA REGIÃO PISCANDO E MANDE O TÉCNICO</span>
+          </div>
+          <div class="dispatch-body">
+            <div class="cg-map-box">
+              <svg viewBox="0 0 340 270" class="cg-map-svg">
+                <rect width="340" height="270" fill="#0d1829" rx="8"/>
+                <!-- Mancha urbana real aproximada de Campo Grande -->
+                <polygon points="35,145 85,55 175,28 280,45 315,120 295,220 205,252 105,235 55,185" fill="#132238" stroke="#1e3a5f" stroke-width="2"/>
+                <!-- Parque dos Poderes / Nações Indígenas e Lago do Amor -->
+                <ellipse cx="265" cy="108" rx="26" ry="18" fill="#15803d" opacity="0.55"/>
+                <ellipse cx="248" cy="202" rx="16" ry="10" fill="#0284c7" opacity="0.7"/>
+                <!-- Malha real de Campo Grande -->
+                <path d="M 105 95 L 295 82" stroke="#334155" stroke-width="3.5" fill="none"/>
+                <path d="M 20 165 L 155 138 L 288 108" stroke="#475569" stroke-width="6" fill="none"/>
+                <path d="M 115 175 L 250 155" stroke="#334155" stroke-width="3.5" fill="none"/>
+                <path d="M 162 40 L 168 235" stroke="#334155" stroke-width="3.5" fill="none"/>
+                <path d="M 218 40 L 222 165 L 255 245" stroke="#475569" stroke-width="4.5" fill="none"/>
+                <path d="M 72 52 L 295 52 L 302 225 L 95 225 Z" stroke="#1e293b" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>
+
+                <text x="262" y="84" fill="#86efac" font-size="7" font-family="monospace">Pq. Poderes</text>
+                <text x="195" y="124" fill="#94a3b8" font-size="7" font-family="monospace">Av. Afonso Pena</text>
+                <text x="195" y="77" fill="#64748b" font-size="6.5" font-family="monospace">Av. Mato Grosso</text>
+                <text x="232" y="236" fill="#94a3b8" font-size="7" font-family="monospace">Costa e Silva</text>
+                <text x="24" y="150" fill="#94a3b8" font-size="7" font-family="monospace">BR-262</text>
+              </svg>
+              <div class="cg-map-pins" id="cgMapPins"></div>
+            </div>
+            <div class="dispatch-controls">
+              <h3>1. Escolha quem vai para a região selecionada:</h3>
+              <div class="tech-mini-grid" id="dispatchTechGrid"></div>
+              <h3>2. Escolha qual técnico VOCÊ vai controlar:</h3>
+              <div class="dispatch-summary" id="dispatchSummary"></div>
+              <div class="dispatch-error" id="dispatchError"></div>
+              <button class="primary-btn" id="dispatchBtn">INICIAR DESLOCAMENTO 🚐</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menu Principal / Transições -->
+      <div class="overlay" id="overlay">
+        <div class="overlay-card" id="overlayCard">
+          <h1 id="overlayTitle">OPERAÇÃO GÁS SEGURO — CAMPO GRANDE</h1>
+          <p id="overlayDesc">
+            Escolha quem está de plantão na <strong>Gerência (CGR)</strong> para começar o Modo História, ou selecione qualquer personagem para ir direto a campo!
+          </p>
+
+          <div class="char-selector" id="charSelector">
+            <button class="char-card selected" data-char="andre" data-boss="true" type="button">
+              <img src="assets/andre_sprite.png" alt="André">
+              <span>ANDRÉ ★</span>
+            </button>
+            <button class="char-card" data-char="valdir" data-boss="true" type="button">
+              <img src="assets/valdir_sprite.png" alt="Valdir">
+              <span>VALDIR ★</span>
+            </button>
+            <button class="char-card" data-char="felipe" data-boss="true" type="button">
+              <img src="assets/felipe_sprite.png" alt="Felipe">
+              <span>FELIPE ★</span>
+            </button>
+            <button class="char-card" data-char="mateus" type="button">
+              <img src="assets/mateus_sprite.png" alt="Mateus">
+              <span>MATEUS</span>
+            </button>
+            <button class="char-card" data-char="sergio" type="button">
+              <img src="assets/sergio_sprite.png" alt="Sergio">
+              <span>SERGIO</span>
+            </button>
+            <button class="char-card" data-char="ademir" type="button">
+              <img src="assets/ademir_sprite.png" alt="Ademir">
+              <span>ADEMIR</span>
+            </button>
+            <button class="char-card" data-char="joao" type="button">
+              <img src="assets/joao_sprite.png" alt="João">
+              <span>JOÃO</span>
+            </button>
+            <button class="char-card" data-char="elvis" type="button">
+              <img src="assets/elvis_sprite.png" alt="Elvis">
+              <span>ELVIS</span>
+            </button>
+            <button class="char-card" data-char="raul" type="button">
+              <img src="assets/raul_sprite.png" alt="Raul">
+              <span>RAUL</span>
+            </button>
+            <button class="char-card" data-char="gustavo" type="button">
+              <img src="assets/gustavo_sprite.png" alt="Gustavo">
+              <span>GUSTAVO</span>
+            </button>
+            <button class="char-card" data-char="raissa" type="button">
+              <img src="assets/raissa_sprite.png" alt="Raissa">
+              <span>RAISSA</span>
+            </button>
+            <button class="char-card" data-char="gomes" type="button">
+              <img src="assets/gomes_sprite.png" alt="Gomes">
+              <span>GOMES</span>
+            </button>
+            <button class="char-card" data-char="malu" type="button">
+              <img src="assets/malu_sprite.png" alt="Malu">
+              <span>MALU</span>
+            </button>
+            <button class="char-card" data-char="augusto" type="button">
+              <img src="assets/augusto_sprite.png" alt="Augusto">
+              <span>AUGUSTO</span>
+            </button>
+            <button class="char-card" data-char="fernando" type="button">
+              <img src="assets/fernando_sprite.png" alt="Fernando">
+              <span>FERNANDO</span>
+            </button>
+            <button class="char-card" data-char="gabira" type="button">
+              <img src="assets/gabira_sprite.png" alt="Gabira">
+              <span>GABIRA</span>
+            </button>
+            <button class="char-card" data-char="eduardo" type="button">
+              <img src="assets/eduardo_sprite.png" alt="Eduardo">
+              <span>EDUARDO</span>
+            </button>
+            <button class="char-card" data-char="claudenis" type="button">
+              <img src="assets/claudenis_sprite.png" alt="Claudenis">
+              <span>CLAUDENIS</span>
+            </button>
+          </div>
+
+          <div class="controls-grid">
+            <div><kbd>W A S D</kbd> ou <kbd>Setas</kbd> Mover / Dirigir</div>
+            <div><kbd>SEGURAR ESPAÇO / E</kbd> Café / PC / Válvula / Remendo</div>
+            <div><kbd>M</kbd> Som</div>
+            <div><kbd>R</kbd> Reiniciar</div>
+          </div>
+
+          <div class="btn-row">
+            <button class="primary-btn" id="overlayBtn">MODO HISTÓRIA (SALA CGR)</button>
+            <button class="secondary-btn" id="quickBtn" type="button">IR DIRETO A CAMPO</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span>MS Gás • Campo Grande - MS</span>
+      <span id="statusHint">Escolha o gerente (★) para iniciar o Modo História!</span>
+    </footer>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/cgr_scene.js"></script>
+  <script src="src/dispatch_ui.js"></script>
+  <script src="src/drive_minigame.js"></script>
+  <script src="src/puzzles.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
