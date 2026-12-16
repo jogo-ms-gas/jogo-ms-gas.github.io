@@ -1,5 +1,9 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-16 (v12.1)
+- **Menu Dinâmico em 2 Etapas (`index.html`, `src/style.css`, `src/game.js`):** Primeiro escolhe o modo (`Modo História`, `Direto a Campo`, `Luta 1v1` ou `Futebol Cabeçudo`), depois escolhe `VOCÊ (P1)` e `RIVAL (BOT)` (ou `🎲 RIVAL ALEATÓRIO`), e então clica em `▶ JOGAR`.
+- **Ergonomia dos Botões Touch (`src/style.css`):** Botão `PULAR` reposicionado embaixo à direita, `SOCO/RASTEIRO` em cima do de pular e `CHUTE/ALTO` ao lado esquerdo do de pular.
+
 ## 2026-12-15 (v12)
 - **Seletor Visual `VOCÊ VS OPONENTE` (`index.html`, `src/style.css`, `src/game.js`):** Painel destacado no menu inicial com miniatura do jogador e do adversário escolhido (18 personagens ou Aleatório) + faixa clicável de retratos para Luta e Futebol.
 - **Controles Responsivos & Buffer (`src/game.js`):** Adicionado buffer de entrada (140ms) para pulo/ataque/chute, mapeamento de teclas extras (`F`, `Z`, `X`) e ajuste do limiar de pulo no joystick para evitar pulos acidentais.

@@ -59,12 +59,19 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const overlayBtn = document.getElementById("overlayBtn");
-  const quickBtn = document.getElementById("quickBtn");
-  const fightBtn = document.getElementById("fightBtn");
-  const soccerBtn = document.getElementById("soccerBtn");
+  const menuModeStep = document.getElementById("menuModeStep");
+  const menuCharStep = document.getElementById("menuCharStep");
+  const modeCards = document.querySelectorAll(".mode-card");
+  const backToModeBtn = document.getElementById("backToModeBtn");
+  const selectedModeLabel = document.getElementById("selectedModeLabel");
   const botPickerEl = document.getElementById("botPicker");
-  const botSelectEl = document.getElementById("botSelect");
-  const botAvatarStrip = document.getElementById("botAvatarStrip");
+  const pickP1SlotBtn = document.getElementById("pickP1SlotBtn");
+  const pickP2SlotBtn = document.getElementById("pickP2SlotBtn");
+  const pickTargetHint = document.getElementById("pickTargetHint");
+  const randomRivalBtn = document.getElementById("randomRivalBtn");
+  const playSelectedModeBtn = document.getElementById("playSelectedModeBtn");
+  const controlsGridEl = document.getElementById("controlsGrid");
+  const stageClearRowEl = document.getElementById("stageClearRow");
   const vsP1Img = document.getElementById("vsP1Img");
   const vsP1Name = document.getElementById("vsP1Name");
   const vsP2Img = document.getElementById("vsP2Img");
@@ -144,60 +151,85 @@
   let realLeakRegionIdx = 0;
   let dispatchedTechs = ["mateus", "sergio", "ademir"];
 
+  let selectedMode = "STORY"; // STORY | QUICK | FIGHT | SOCCER
+  let selectedBotKey = "random";
+  let activePickSlot = "p1"; // "p1" | "p2"
+
+  const MODE_META = {
+    STORY: { label: "🏢 MODO HISTÓRIA (SALA CGR)", play: "▶ INICIAR MODO HISTÓRIA!", needsRival: false },
+    QUICK: { label: "🚐 IR DIRETO A CAMPO", play: "▶ IR PARA CAMPO GRANDE!", needsRival: false },
+    FIGHT: { label: "🥊 LUTA 1v1 (ARENA MS GÁS)", play: "▶ JOGAR LUTA 1v1!", needsRival: true },
+    SOCCER: { label: "⚽ FUTEBOL CABEÇUDO", play: "▶ JOGAR FUTEBOL!", needsRival: true }
+  };
+
+  function openModeStep() {
+    menuModeStep.classList.remove("hidden");
+    menuCharStep.classList.add("hidden");
+    stageClearRowEl.style.display = "none";
+    controlsGridEl.style.display = "";
+  }
+
+  function openCharStep(mode) {
+    selectedMode = mode;
+    const meta = MODE_META[mode] || MODE_META.STORY;
+    selectedModeLabel.textContent = meta.label;
+    playSelectedModeBtn.textContent = meta.play;
+    botPickerEl.classList.toggle("hidden", !meta.needsRival);
+    activePickSlot = "p1";
+    menuModeStep.classList.add("hidden");
+    menuCharStep.classList.remove("hidden");
+    stageClearRowEl.style.display = "none";
+    updateBotPickerUI();
+  }
+
+  function updateBotPickerUI() {
+    const p1 = CHARACTERS[selectedCharKey];
+    if (p1 && vsP1Img && vsP1Name) {
+      vsP1Img.src = p1.src;
+      vsP1Name.textContent = p1.name;
+    }
+    if (vsP2Img && vsP2Name) {
+      if (selectedBotKey === "random" || !CHARACTERS[selectedBotKey]) {
+        vsP2Img.src = "assets/valdir_sprite.png";
+        vsP2Name.textContent = "🎲 ALEATÓRIO";
+      } else {
+        vsP2Img.src = CHARACTERS[selectedBotKey].src;
+        vsP2Name.textContent = CHARACTERS[selectedBotKey].name;
+      }
+    }
+    if (pickP1SlotBtn && pickP2SlotBtn) {
+      pickP1SlotBtn.classList.toggle("active", activePickSlot === "p1");
+      pickP2SlotBtn.classList.toggle("active", activePickSlot === "p2");
+    }
+    if (pickTargetHint) {
+      pickTargetHint.innerHTML = activePickSlot === "p1"
+        ? "Selecionando <strong>VOCÊ (P1)</strong> — clique em um personagem abaixo:"
+        : "Selecionando <strong>RIVAL (BOT)</strong> — clique em um personagem abaixo:";
+    }
+    const showRivalBorder = MODE_META[selectedMode]?.needsRival;
+    charCards.forEach((c) => {
+      c.classList.toggle("selected", c.dataset.char === selectedCharKey);
+      c.classList.toggle("rival-selected", Boolean(showRivalBorder && c.dataset.char === selectedBotKey));
+    });
+  }
+
   charCards.forEach((card) => {
     card.addEventListener("click", () => {
-      charCards.forEach((c) => c.classList.remove("selected"));
-      card.classList.add("selected");
-      selectedCharKey = card.dataset.char;
-      player.name = CHARACTERS[selectedCharKey].name;
+      const key = card.dataset.char;
+      if (MODE_META[selectedMode]?.needsRival && activePickSlot === "p2") {
+        selectedBotKey = key;
+      } else {
+        selectedCharKey = key;
+        player.name = CHARACTERS[selectedCharKey].name;
+        if (MODE_META[selectedMode]?.needsRival && activePickSlot === "p1") {
+          activePickSlot = "p2";
+        }
+      }
       updateBotPickerUI();
     });
   });
 
-  function updateBotPickerUI() {
-    if (!botSelectEl || !vsP1Img || !vsP2Img) return;
-    const p1 = CHARACTERS[selectedCharKey];
-    if (p1) {
-      vsP1Img.src = p1.src;
-      vsP1Name.textContent = p1.name;
-    }
-    const botVal = botSelectEl.value;
-    if (botVal === "random" || !CHARACTERS[botVal]) {
-      vsP2Img.src = "assets/valdir_sprite.png";
-      vsP2Name.textContent = "🎲 ALEATÓRIO";
-    } else {
-      vsP2Img.src = CHARACTERS[botVal].src;
-      vsP2Name.textContent = CHARACTERS[botVal].name;
-    }
-    if (botAvatarStrip) {
-      botAvatarStrip.querySelectorAll(".bot-chip").forEach((chip) => {
-        chip.classList.toggle("selected", chip.dataset.bot === botVal);
-      });
-    }
-  }
-
-  if (botAvatarStrip && botSelectEl) {
-    const mkChip = (key, label, imgSrc) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "bot-chip";
-      btn.dataset.bot = key;
-      btn.innerHTML = imgSrc
-        ? `<img src="${imgSrc}" alt="${label}"><span>${label}</span>`
-        : `<span style="font-size:16px;line-height:26px">🎲</span><span>${label}</span>`;
-      btn.addEventListener("click", () => {
-        botSelectEl.value = key;
-        updateBotPickerUI();
-      });
-      return btn;
-    };
-    botAvatarStrip.appendChild(mkChip("random", "ALEAT.", null));
-    Object.entries(CHARACTERS).forEach(([key, ch]) => {
-      botAvatarStrip.appendChild(mkChip(key, ch.name, ch.src));
-    });
-    botSelectEl.addEventListener("change", updateBotPickerUI);
-    updateBotPickerUI();
-  }
+  updateBotPickerUI();
 
   // Textura de terreno urbano (calçada/solo de Campo Grande)
   const groundPattern = (() => {
@@ -485,20 +517,33 @@
   bindSubBtn(touchJumpBtn, "jump", "jumpBuf");
   bindSubBtn(touchAct2Btn, "act2", "act2Buf");
   overlayBtn.addEventListener("click", (e) => { e.currentTarget.blur(); handleOverlayAction(); });
-  quickBtn.addEventListener("click", (e) => {
-    e.currentTarget.blur();
-    window.soundFX.ensureContext();
-    startQuickMode();
+  modeCards.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.soundFX.ensureContext();
+      openCharStep(btn.dataset.mode);
+    });
   });
-  fightBtn.addEventListener("click", (e) => {
-    e.currentTarget.blur();
-    window.soundFX.ensureContext();
-    startArcadeMode("FIGHT");
+  backToModeBtn.addEventListener("click", () => openModeStep());
+  pickP1SlotBtn.addEventListener("click", () => {
+    activePickSlot = "p1";
+    updateBotPickerUI();
   });
-  soccerBtn.addEventListener("click", (e) => {
+  pickP2SlotBtn.addEventListener("click", () => {
+    activePickSlot = "p2";
+    updateBotPickerUI();
+  });
+  randomRivalBtn.addEventListener("click", () => {
+    selectedBotKey = "random";
+    activePickSlot = "p2";
+    updateBotPickerUI();
+  });
+  playSelectedModeBtn.addEventListener("click", (e) => {
     e.currentTarget.blur();
     window.soundFX.ensureContext();
-    startArcadeMode("SOCCER");
+    if (selectedMode === "STORY") startStoryMode();
+    else if (selectedMode === "QUICK") startQuickMode();
+    else if (selectedMode === "FIGHT") startArcadeMode("FIGHT");
+    else if (selectedMode === "SOCCER") startArcadeMode("SOCCER");
   });
 
   function toggleFullscreen() {
@@ -683,8 +728,7 @@
   }
 
   function resolveBotKey() {
-    const val = botSelectEl.value;
-    if (val !== "random") return val;
+    if (selectedBotKey !== "random" && CHARACTERS[selectedBotKey]) return selectedBotKey;
     const pool = Object.keys(CHARACTERS).filter((k) => k !== selectedCharKey);
     return pool[Math.floor(Math.random() * pool.length)];
   }
@@ -856,11 +900,14 @@
     overlayTitle.textContent = title;
     overlayDesc.textContent = desc;
     overlayBtn.textContent = btnText;
-    charSelectorEl.style.display = showChars ? "flex" : "none";
-    botPickerEl.style.display = showChars ? "flex" : "none";
-    quickBtn.style.display = showChars ? "inline-block" : "none";
-    fightBtn.style.display = showChars ? "inline-block" : "none";
-    soccerBtn.style.display = showChars ? "inline-block" : "none";
+    if (showChars) {
+      openModeStep();
+    } else {
+      menuModeStep.classList.add("hidden");
+      menuCharStep.classList.add("hidden");
+      controlsGridEl.style.display = "none";
+      stageClearRowEl.style.display = "flex";
+    }
     overlay.classList.remove("hidden");
     updateTouchVisibility();
   }

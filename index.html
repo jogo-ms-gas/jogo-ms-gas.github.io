@@ -168,135 +168,154 @@
         <div class="overlay-card" id="overlayCard">
           <h1 id="overlayTitle">OPERAÇÃO GÁS SEGURO — CAMPO GRANDE</h1>
           <p id="overlayDesc">
-            Escolha quem está de plantão na <strong>Gerência (CGR)</strong> para começar o Modo História, ou selecione qualquer personagem para ir direto a campo!
+            Escolha o modo de jogo para começar!
           </p>
 
-          <div class="char-selector" id="charSelector">
-            <button class="char-card selected" data-char="andre" data-boss="true" type="button">
-              <img src="assets/andre_sprite.png" alt="André">
-              <span>ANDRÉ ★</span>
+          <!-- ETAPA 1: Escolha do Modo -->
+          <div class="mode-grid" id="menuModeStep">
+            <button class="mode-card story" data-mode="STORY" type="button">
+              <span class="mode-icon">🏢</span>
+              <strong>MODO HISTÓRIA</strong>
+              <small>Sala CGR • Despacho • Campo</small>
             </button>
-            <button class="char-card" data-char="valdir" data-boss="true" type="button">
-              <img src="assets/valdir_sprite.png" alt="Valdir">
-              <span>VALDIR ★</span>
+            <button class="mode-card quick" data-mode="QUICK" type="button">
+              <span class="mode-icon">🚐</span>
+              <strong>DIRETO A CAMPO</strong>
+              <small>Procurar vazamento rápido</small>
             </button>
-            <button class="char-card" data-char="felipe" data-boss="true" type="button">
-              <img src="assets/felipe_sprite.png" alt="Felipe">
-              <span>FELIPE ★</span>
+            <button class="mode-card fight" data-mode="FIGHT" type="button">
+              <span class="mode-icon">🥊</span>
+              <strong>LUTA 1v1</strong>
+              <small>Arena MS Gás contra Rival</small>
             </button>
-            <button class="char-card" data-char="mateus" type="button">
-              <img src="assets/mateus_sprite.png" alt="Mateus">
-              <span>MATEUS</span>
-            </button>
-            <button class="char-card" data-char="sergio" type="button">
-              <img src="assets/sergio_sprite.png" alt="Sergio">
-              <span>SERGIO</span>
-            </button>
-            <button class="char-card" data-char="ademir" type="button">
-              <img src="assets/ademir_sprite.png" alt="Ademir">
-              <span>ADEMIR</span>
-            </button>
-            <button class="char-card" data-char="joao" type="button">
-              <img src="assets/joao_sprite.png" alt="João">
-              <span>JOÃO</span>
-            </button>
-            <button class="char-card" data-char="elvis" type="button">
-              <img src="assets/elvis_sprite.png" alt="Elvis">
-              <span>ELVIS</span>
-            </button>
-            <button class="char-card" data-char="raul" type="button">
-              <img src="assets/raul_sprite.png" alt="Raul">
-              <span>RAUL</span>
-            </button>
-            <button class="char-card" data-char="gustavo" type="button">
-              <img src="assets/gustavo_sprite.png" alt="Gustavo">
-              <span>GUSTAVO</span>
-            </button>
-            <button class="char-card" data-char="raissa" type="button">
-              <img src="assets/raissa_sprite.png" alt="Raissa">
-              <span>RAISSA</span>
-            </button>
-            <button class="char-card" data-char="gomes" type="button">
-              <img src="assets/gomes_sprite.png" alt="Gomes">
-              <span>GOMES</span>
-            </button>
-            <button class="char-card" data-char="malu" type="button">
-              <img src="assets/malu_sprite.png" alt="Malu">
-              <span>MALU</span>
-            </button>
-            <button class="char-card" data-char="augusto" type="button">
-              <img src="assets/augusto_sprite.png" alt="Augusto">
-              <span>AUGUSTO</span>
-            </button>
-            <button class="char-card" data-char="fernando" type="button">
-              <img src="assets/fernando_sprite.png" alt="Fernando">
-              <span>FERNANDO</span>
-            </button>
-            <button class="char-card" data-char="gabira" type="button">
-              <img src="assets/gabira_sprite.png" alt="Gabira">
-              <span>GABIRA</span>
-            </button>
-            <button class="char-card" data-char="eduardo" type="button">
-              <img src="assets/eduardo_sprite.png" alt="Eduardo">
-              <span>EDUARDO</span>
-            </button>
-            <button class="char-card" data-char="claudenis" type="button">
-              <img src="assets/claudenis_sprite.png" alt="Claudenis">
-              <span>CLAUDENIS</span>
+            <button class="mode-card soccer" data-mode="SOCCER" type="button">
+              <span class="mode-icon">⚽</span>
+              <strong>FUTEBOL CABEÇUDO</strong>
+              <small>Gol a gol contra Rival</small>
             </button>
           </div>
 
-          <div class="controls-grid">
+          <!-- ETAPA 2: Escolha de Personagem(ns) -->
+          <div class="char-step hidden" id="menuCharStep">
+            <div class="char-step-top">
+              <button class="back-mode-btn" id="backToModeBtn" type="button">← TROCAR MODO</button>
+              <span class="selected-mode-pill" id="selectedModeLabel">🥊 LUTA 1v1</span>
+            </div>
+
+            <!-- Painel P1 vs Rival (visível em Luta e Futebol) -->
+            <div class="bot-picker" id="botPicker">
+              <div class="vs-matchup">
+                <button class="vs-fighter active" id="pickP1SlotBtn" type="button">
+                  <img id="vsP1Img" src="assets/andre_sprite.png" alt="Você">
+                  <div>
+                    <small>VOCÊ (P1)</small>
+                    <span id="vsP1Name">ANDRÉ</span>
+                  </div>
+                </button>
+                <div class="vs-badge">VS</div>
+                <button class="vs-fighter opp" id="pickP2SlotBtn" type="button">
+                  <img id="vsP2Img" src="assets/valdir_sprite.png" alt="Rival">
+                  <div>
+                    <small>RIVAL (BOT)</small>
+                    <span id="vsP2Name">🎲 ALEATÓRIO</span>
+                  </div>
+                </button>
+              </div>
+              <div class="bot-picker-row">
+                <span id="pickTargetHint">Clique em um personagem para definir <strong>VOCÊ</strong> (ou clique em <strong>RIVAL</strong> acima):</span>
+                <button class="random-rival-btn" id="randomRivalBtn" type="button">🎲 RIVAL ALEATÓRIO</button>
+              </div>
+            </div>
+
+            <div class="char-selector" id="charSelector">
+              <button class="char-card selected" data-char="andre" data-boss="true" type="button">
+                <img src="assets/andre_sprite.png" alt="André">
+                <span>ANDRÉ ★</span>
+              </button>
+              <button class="char-card" data-char="valdir" data-boss="true" type="button">
+                <img src="assets/valdir_sprite.png" alt="Valdir">
+                <span>VALDIR ★</span>
+              </button>
+              <button class="char-card" data-char="felipe" data-boss="true" type="button">
+                <img src="assets/felipe_sprite.png" alt="Felipe">
+                <span>FELIPE ★</span>
+              </button>
+              <button class="char-card" data-char="mateus" type="button">
+                <img src="assets/mateus_sprite.png" alt="Mateus">
+                <span>MATEUS</span>
+              </button>
+              <button class="char-card" data-char="sergio" type="button">
+                <img src="assets/sergio_sprite.png" alt="Sergio">
+                <span>SERGIO</span>
+              </button>
+              <button class="char-card" data-char="ademir" type="button">
+                <img src="assets/ademir_sprite.png" alt="Ademir">
+                <span>ADEMIR</span>
+              </button>
+              <button class="char-card" data-char="joao" type="button">
+                <img src="assets/joao_sprite.png" alt="João">
+                <span>JOÃO</span>
+              </button>
+              <button class="char-card" data-char="elvis" type="button">
+                <img src="assets/elvis_sprite.png" alt="Elvis">
+                <span>ELVIS</span>
+              </button>
+              <button class="char-card" data-char="raul" type="button">
+                <img src="assets/raul_sprite.png" alt="Raul">
+                <span>RAUL</span>
+              </button>
+              <button class="char-card" data-char="gustavo" type="button">
+                <img src="assets/gustavo_sprite.png" alt="Gustavo">
+                <span>GUSTAVO</span>
+              </button>
+              <button class="char-card" data-char="raissa" type="button">
+                <img src="assets/raissa_sprite.png" alt="Raissa">
+                <span>RAISSA</span>
+              </button>
+              <button class="char-card" data-char="gomes" type="button">
+                <img src="assets/gomes_sprite.png" alt="Gomes">
+                <span>GOMES</span>
+              </button>
+              <button class="char-card" data-char="malu" type="button">
+                <img src="assets/malu_sprite.png" alt="Malu">
+                <span>MALU</span>
+              </button>
+              <button class="char-card" data-char="augusto" type="button">
+                <img src="assets/augusto_sprite.png" alt="Augusto">
+                <span>AUGUSTO</span>
+              </button>
+              <button class="char-card" data-char="fernando" type="button">
+                <img src="assets/fernando_sprite.png" alt="Fernando">
+                <span>FERNANDO</span>
+              </button>
+              <button class="char-card" data-char="gabira" type="button">
+                <img src="assets/gabira_sprite.png" alt="Gabira">
+                <span>GABIRA</span>
+              </button>
+              <button class="char-card" data-char="eduardo" type="button">
+                <img src="assets/eduardo_sprite.png" alt="Eduardo">
+                <span>EDUARDO</span>
+              </button>
+              <button class="char-card" data-char="claudenis" type="button">
+                <img src="assets/claudenis_sprite.png" alt="Claudenis">
+                <span>CLAUDENIS</span>
+              </button>
+            </div>
+
+            <div class="btn-row">
+              <button class="primary-btn play-go-btn" id="playSelectedModeBtn" type="button">▶ JOGAR AGORA!</button>
+            </div>
+          </div>
+
+          <div class="controls-grid" id="controlsGrid">
             <div><kbd>W A S D</kbd> ou <kbd>Setas</kbd> Mover / Pular</div>
             <div><kbd>ESPAÇO / J</kbd> Agir / Soco / Chute</div>
             <div><kbd>E / K / F</kbd> Bicuda / Chute Alto</div>
             <div><kbd>M</kbd> Som • <kbd>R</kbd> Reiniciar</div>
           </div>
 
-          <div class="bot-picker" id="botPicker">
-            <div class="vs-matchup">
-              <div class="vs-fighter">
-                <img id="vsP1Img" src="assets/andre_sprite.png" alt="Você">
-                <span id="vsP1Name">ANDRÉ</span>
-              </div>
-              <div class="vs-badge">VS</div>
-              <div class="vs-fighter opp">
-                <img id="vsP2Img" src="assets/valdir_sprite.png" alt="Adversário">
-                <span id="vsP2Name">🎲 ALEATÓRIO</span>
-              </div>
-            </div>
-            <div class="bot-picker-row">
-              <label for="botSelect">Escolha quem enfrentar (Luta e Futebol):</label>
-              <select id="botSelect" class="dispatch-select">
-                <option value="random">🎲 ALEATÓRIO</option>
-                <option value="andre">ANDRÉ</option>
-                <option value="valdir">VALDIR</option>
-                <option value="felipe">FELIPE</option>
-                <option value="mateus">MATEUS</option>
-                <option value="sergio">SERGIO</option>
-                <option value="ademir">ADEMIR</option>
-                <option value="joao">JOÃO</option>
-                <option value="elvis">ELVIS</option>
-                <option value="raul">RAUL</option>
-                <option value="gustavo">GUSTAVO</option>
-                <option value="raissa">RAISSA</option>
-                <option value="gomes">GOMES</option>
-                <option value="malu">MALU</option>
-                <option value="augusto">AUGUSTO</option>
-                <option value="fernando">FERNANDO</option>
-                <option value="gabira">GABIRA</option>
-                <option value="eduardo">EDUARDO</option>
-                <option value="claudenis">CLAUDENIS</option>
-              </select>
-            </div>
-            <div class="bot-avatar-strip" id="botAvatarStrip"></div>
-          </div>
-
-          <div class="btn-row">
-            <button class="primary-btn" id="overlayBtn">MODO HISTÓRIA (SALA CGR)</button>
-            <button class="secondary-btn" id="quickBtn" type="button">IR DIRETO A CAMPO</button>
-            <button class="arcade-btn" id="fightBtn" type="button">🥊 LUTA 1v1</button>
-            <button class="arcade-btn soccer" id="soccerBtn" type="button">⚽ FUTEBOL CABEÇUDO</button>
+          <div class="btn-row" id="stageClearRow" style="display:none">
+            <button class="primary-btn" id="overlayBtn" type="button">CONTINUAR</button>
           </div>
         </div>
       </div>
