@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-16 (v12.3)
+- **Sprites Refeitos no Padrão 16-bit (`assets/gilmar_sprite.png`, `assets/joao_praia_sprite.png`):** Avatares de **Gilmar** e **João Praia** regerados no mesmo estilo pixel art chibi detalhado dos demais personagens, com fundo transparente recortado.
+
 ## 2026-12-16 (v12.2)
 - **Novos Personagens / Skins (`assets/gilmar_sprite.png`, `assets/joao_praia_sprite.png`, `src/game.js`, `index.html`):** Adicionado **Gilmar** (chapéu marrom sertanejo, barba grisalha e camisa polo) e skin paralela **João Praia** (boné com protetor de nuca, óculos escuros e roupa de praia), totalizando 20 opções selecionáveis.
 - **Correção de Layout Mobile (`src/style.css`):** Ajustado `.overlay-card` e `.char-selector` em telas de altura reduzida (`max-height: 540px`) e retrato (`max-width: 820px`) para evitar esmagamento da grade de personagens e manter rolagem suave.
