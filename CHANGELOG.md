@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-16 (v12.4)
+- **Correção dos Pés no Futebol Cabeçudo (`src/soccer_mode.js`):** Removidas as pernas duplicadas do recorte do sprite original (`ih * 0.52 .. 0.77` apenas tronco) e alinhadas as pernas articuladas com chuteira e animação de corrida/chute exatamente até a linha do gramado (`y = 0`).
+
 ## 2026-12-16 (v12.3)
 - **Sprites Refeitos no Padrão 16-bit (`assets/gilmar_sprite.png`, `assets/joao_praia_sprite.png`):** Avatares de **Gilmar** e **João Praia** regerados no mesmo estilo pixel art chibi detalhado dos demais personagens, com fundo transparente recortado.
 

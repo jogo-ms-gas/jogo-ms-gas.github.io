@@ -672,33 +672,45 @@ window.SoccerMode = {
     ctx.translate(p.x, p.y);
     ctx.scale(p.facing * p.squashX, p.squashY);
 
-    // Perna traseira fixa
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(-10, -16, 10, 12);
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(-12, -8, 16, 8);
+    const runSwing = Math.abs(p.vx) > 20 && p.kickTimer <= 0 ? Math.sin(this.animTime * 18) * 0.38 : 0;
 
-    // Perna do chute animada em arco!
+    // Perna traseira (articulada no quadril y=-18 até o chão y=0)
     ctx.save();
-    ctx.translate(2, -16);
+    ctx.translate(-3, -18);
+    ctx.rotate(-runSwing);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-4, 0, 8, 12);
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-4, 10, 14, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Perna dianteira / do chute (articulada no quadril y=-18 até o chão y=0)
+    ctx.save();
+    ctx.translate(3, -18);
     if (p.kickTimer > 0) {
       const prog = 1 - p.kickTimer / p.kickDur;
       const swing = Math.sin(Math.min(1, prog * 1.3) * Math.PI);
-      ctx.rotate(-swing * (p.kickHigh ? 1.75 : 1.25));
-      // Arco de vento do chute
-      ctx.strokeStyle = p.kickHigh ? "rgba(255, 77, 109, 0.75)" : "rgba(255, 209, 102, 0.75)";
-      ctx.lineWidth = 4;
+      ctx.rotate(-swing * (p.kickHigh ? 1.65 : 1.2));
+      ctx.strokeStyle = p.kickHigh ? "rgba(255, 77, 109, 0.8)" : "rgba(255, 209, 102, 0.8)";
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(10, 4, 28, -0.4, 0.5);
+      ctx.arc(8, 6, 22, -0.35, 0.45);
       ctx.stroke();
+    } else {
+      ctx.rotate(runSwing);
     }
     ctx.fillStyle = "#1e3a8a";
-    ctx.fillRect(-4, 0, 12, 14);
+    ctx.fillRect(-4, 0, 8, 12);
     ctx.fillStyle = "#ffd166";
     ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.roundRect(-2, 8, 24, 13, 4);
+    ctx.roundRect(-3, 10, 16, 8, 3);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -706,18 +718,19 @@ window.SoccerMode = {
     if (ch && ch.loaded) {
       const iw = ch.img.naturalWidth;
       const ih = ch.img.naturalHeight;
-      // Corpinho compacto
-      ctx.drawImage(ch.img, 0, ih * 0.5, iw, ih * 0.5, -18, -46, 36, 36);
-      // CABEÇONA GIGANTE (estilo Head Soccer!)
-      const headW = 72;
-      const headH = 72;
-      ctx.drawImage(ch.img, 0, 0, iw, ih * 0.58, -headW / 2, -98, headW, headH);
+      // Tronco (apenas camisa/braços, sem as pernas do sprite original)
+      ctx.drawImage(ch.img, 0, ih * 0.52, iw, ih * 0.25, -20, -44, 40, 28);
+      // CABEÇONA GIGANTE proporcional (estilo Head Soccer!)
+      const headSrcH = ih * 0.56;
+      const headH = 64;
+      const headW = Math.max(58, Math.min(76, Math.round(headH * (iw / headSrcH))));
+      ctx.drawImage(ch.img, 0, 0, iw, headSrcH, -headW / 2, -100, headW, headH);
     } else {
       ctx.fillStyle = "#0077b6";
-      ctx.fillRect(-16, -42, 32, 34);
+      ctx.fillRect(-16, -44, 32, 26);
       ctx.fillStyle = "#ffcdb2";
       ctx.beginPath();
-      ctx.arc(0, -68, 30, 0, Math.PI * 2);
+      ctx.arc(0, -68, 28, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
