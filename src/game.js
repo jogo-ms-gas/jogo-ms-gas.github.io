@@ -133,7 +133,9 @@
     fernando: { name: "FERNANDO", src: "assets/fernando_sprite.png", img: new Image(), loaded: false },
     gabira: { name: "GABIRA", src: "assets/gabira_sprite.png", img: new Image(), loaded: false },
     eduardo: { name: "EDUARDO", src: "assets/eduardo_sprite.png", img: new Image(), loaded: false },
-    claudenis: { name: "CLAUDENIS", src: "assets/claudenis_sprite.png", img: new Image(), loaded: false }
+    claudenis: { name: "CLAUDENIS", src: "assets/claudenis_sprite.png", img: new Image(), loaded: false },
+    gilmar: { name: "GILMAR", src: "assets/gilmar_sprite.png", img: new Image(), loaded: false },
+    joao_praia: { name: "JOÃO PRAIA", src: "assets/joao_praia_sprite.png", img: new Image(), loaded: false }
   };
 
   Object.values(CHARACTERS).forEach((ch) => {
