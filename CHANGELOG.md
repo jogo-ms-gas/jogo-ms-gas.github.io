@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.5)
+- **Redução de Delay pela Metade (`src/net_lobby.js`, `src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Taxa de envio de estado aumentada para ~45 Hz (`22 ms`), envio de input do convidado reduzido para `12 ms` ao trocar comando, e convergência de interpolação elevada de `24–26` para `44–46` nos 3 modos.
+
 ## 2026-12-17 (v14.4)
 - **Correção de Trava e Tempestade de Eventos (`src/net_lobby.js`, `src/game.js`):** Removido listener `value` do nó pai `rooms/<code>` (que duplicava todo o tráfego de `state`/`p2Input` 30x/s), passando a escutar apenas `status` e `guest` isoladamente; corrigido início de partida quando `gameState` estava em `VICTORY`/`GAME_OVER` e início imediato no Host.
 

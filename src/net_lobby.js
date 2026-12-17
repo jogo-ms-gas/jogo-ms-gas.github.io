@@ -235,7 +235,7 @@ window.NetLobby = {
     }
 
     // Via WebSocket persistente do Firebase (sem handshake HTTP!)
-    if (now - this._lastStateSend < 45) return;
+    if (now - this._lastStateSend < 22) return;
     this._lastStateSend = now;
     const db = this.ensureDB();
     if (db) db.ref(`rooms/${this.roomCode}/state`).set(stateObj);
@@ -247,15 +247,16 @@ window.NetLobby = {
     const payload = { ...inputObj, ts: Date.now() };
 
     if (this.p2pConn && this.p2pConn.open) {
-      if (now - this._lastInputSend < 18) return;
+      if (now - this._lastInputSend < 12) return;
       this._lastInputSend = now;
       try { this.p2pConn.send({ t: "i", d: payload }); } catch (_) {}
       return;
     }
 
     const sig = `${Math.round((inputObj.mx || 0) * 10)}|${Math.round((inputObj.my || 0) * 10)}|${inputObj.jump ? 1 : 0}|${inputObj.act1 ? 1 : 0}|${inputObj.act2 ? 1 : 0}`;
-    if (sig === this._lastInputSig && now - this._lastInputSend < 110) return;
-    if (now - this._lastInputSend < 28) return;
+    const changed = sig !== this._lastInputSig;
+    if (!changed && now - this._lastInputSend < 90) return;
+    if (changed && now - this._lastInputSend < 12) return;
     this._lastInputSig = sig;
     this._lastInputSend = now;
     const db = this.ensureDB();

@@ -214,8 +214,8 @@ window.SoccerMode = {
     if (this.onlineRole === "guest") {
       this._finishCb = onFinish;
       [this.p1, this.p2, this.ball].forEach((o) => {
-        if (o && typeof o._tx === "number") o.x += (o._tx - o.x) * Math.min(1, dt * 26);
-        if (o && typeof o._ty === "number") o.y += (o._ty - o.y) * Math.min(1, dt * 26);
+        if (o && typeof o._tx === "number") o.x += (o._tx - o.x) * Math.min(1, dt * 46);
+        if (o && typeof o._ty === "number") o.y += (o._ty - o.y) * Math.min(1, dt * 46);
       });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);

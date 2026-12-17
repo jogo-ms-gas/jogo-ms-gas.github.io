@@ -165,8 +165,8 @@ window.FightMode = {
 
     if (this.onlineRole === "guest") {
       [this.p1, this.p2].forEach((f) => {
-        if (typeof f._tx === "number") f.x += (f._tx - f.x) * Math.min(1, dt * 24);
-        if (typeof f._ty === "number") f.y += (f._ty - f.y) * Math.min(1, dt * 24);
+        if (typeof f._tx === "number") f.x += (f._tx - f.x) * Math.min(1, dt * 44);
+        if (typeof f._ty === "number") f.y += (f._ty - f.y) * Math.min(1, dt * 44);
       });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
