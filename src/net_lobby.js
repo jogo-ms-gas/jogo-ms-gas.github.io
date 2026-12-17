@@ -155,25 +155,43 @@ window.NetLobby = {
     return room;
   },
 
+  leaveListeners() {
+    if (!this.roomRef) return;
+    ["status", "guest", "state", "p2Input"].forEach((k) => {
+      try { this.roomRef.child(k).off(); } catch (_) {}
+    });
+    try { this.roomRef.off(); } catch (_) {}
+    this.roomRef = null;
+  },
+
   listenRoom(code) {
     const db = this.ensureDB();
-    if (this.roomRef) this.roomRef.off();
+    this.leaveListeners();
     const ref = db.ref(`rooms/${code}`);
     this.roomRef = ref;
 
-    // Escuta meta da sala (status, guest, encerramento)
-    ref.on("value", (snap) => {
-      const data = snap.val();
-      if (!data) {
+    // Escuta apenas status e guest (nunca o nó pai inteiro, para não receber state/p2Input duplicados!)
+    ref.child("status").on("value", (snap) => {
+      const val = snap.val();
+      if (val === null) {
         this.roomData = null;
         if (this.onRoomUpdate) this.onRoomUpdate(null);
         return;
       }
-      const prevStatus = this.roomData?.status;
-      const prevGuest = Boolean(this.roomData?.guest);
-      this.roomData = data;
-      if (prevStatus !== data.status || prevGuest !== Boolean(data.guest)) {
-        if (this.onRoomUpdate) this.onRoomUpdate(data);
+      if (!this.roomData) return;
+      if (this.roomData.status !== val) {
+        this.roomData.status = val;
+        if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
+      }
+    });
+
+    ref.child("guest").on("value", (snap) => {
+      if (!this.roomData) return;
+      const g = snap.val();
+      const hadGuest = Boolean(this.roomData.guest);
+      this.roomData.guest = g;
+      if (hadGuest !== Boolean(g)) {
+        if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
       }
     });
 
@@ -217,7 +235,7 @@ window.NetLobby = {
     }
 
     // Via WebSocket persistente do Firebase (sem handshake HTTP!)
-    if (now - this._lastStateSend < 33) return;
+    if (now - this._lastStateSend < 45) return;
     this._lastStateSend = now;
     const db = this.ensureDB();
     if (db) db.ref(`rooms/${this.roomCode}/state`).set(stateObj);
@@ -246,10 +264,7 @@ window.NetLobby = {
 
   async leaveRoom() {
     this.closeP2P();
-    if (this.roomRef) {
-      this.roomRef.off();
-      this.roomRef = null;
-    }
+    this.leaveListeners();
     const code = this.roomCode;
     const role = this.role;
     this.roomCode = null;

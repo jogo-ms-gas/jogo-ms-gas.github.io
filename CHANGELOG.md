@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.4)
+- **Correção de Trava e Tempestade de Eventos (`src/net_lobby.js`, `src/game.js`):** Removido listener `value` do nó pai `rooms/<code>` (que duplicava todo o tráfego de `state`/`p2Input` 30x/s), passando a escutar apenas `status` e `guest` isoladamente; corrigido início de partida quando `gameState` estava em `VICTORY`/`GAME_OVER` e início imediato no Host.
+
 ## 2026-12-17 (v14.3)
 - **WebSocket Persistente Firebase + Interpolação 60fps (`index.html`, `src/net_lobby.js`, `src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Substituído o `fetch` REST bloqueante pelo SDK WebSocket oficial do Firebase Realtime Database (`firebase-database-compat.js`), adicionados servidores STUN ao PeerJS e implementada interpolação suave (`lerp`) no cliente Convidado para eliminar travamentos.
 

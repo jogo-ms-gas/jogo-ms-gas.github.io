@@ -951,7 +951,8 @@
         }
         return;
       }
-      if (room.status === "playing" && room.guest && gameState === STATE.MENU) {
+      const inLobbyOrEnd = gameState === STATE.MENU || gameState === STATE.VICTORY || gameState === STATE.GAME_OVER;
+      if (room.status === "playing" && room.guest && inLobbyOrEnd) {
         startOnlineMatchBtn.disabled = false;
         startArcadeMode(room.mode, room);
         return;
@@ -1064,6 +1065,9 @@
     startOnlineMatchBtn.addEventListener("click", async () => {
       startOnlineMatchBtn.disabled = true;
       await window.NetLobby.startMatch();
+      if (window.NetLobby.roomData && window.NetLobby.roomData.guest) {
+        startArcadeMode(window.NetLobby.roomData.mode, window.NetLobby.roomData);
+      }
     });
 
     leaveRoomBtn.addEventListener("click", async () => {
