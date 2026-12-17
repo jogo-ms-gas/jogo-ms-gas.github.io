@@ -164,6 +164,10 @@ window.FightMode = {
     }
 
     if (this.onlineRole === "guest") {
+      [this.p1, this.p2].forEach((f) => {
+        if (typeof f._tx === "number") f.x += (f._tx - f.x) * Math.min(1, dt * 24);
+        if (typeof f._ty === "number") f.y += (f._ty - f.y) * Math.min(1, dt * 24);
+      });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
       const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
@@ -276,7 +280,8 @@ window.FightMode = {
     if (!s || !this.p1 || !this.p2) return;
     const apply = (f, d) => {
       if (!d) return;
-      f.x = d.x; f.y = d.y; f.facing = d.facing; f.hp = d.hp;
+      if (typeof f._tx !== "number") { f.x = d.x; f.y = d.y; }
+      f._tx = d.x; f._ty = d.y; f.facing = d.facing; f.hp = d.hp;
       f.attackType = d.at || null; f.attackTimer = d.atm || 0; f.attackDuration = d.ad || 0.25;
       f.hitStun = d.hs || 0; f.squashX = d.sx || 1; f.squashY = d.sy || 1;
     };

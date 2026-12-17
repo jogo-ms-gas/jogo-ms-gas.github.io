@@ -276,6 +276,10 @@ window.FootvolleyMode = {
 
     if (this.onlineRole === "guest") {
       this._finishCb = onFinish;
+      [this.p1, this.p2, this.ball].forEach((o) => {
+        if (o && typeof o._tx === "number") o.x += (o._tx - o.x) * Math.min(1, dt * 26);
+        if (o && typeof o._ty === "number") o.y += (o._ty - o.y) * Math.min(1, dt * 26);
+      });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
       const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
@@ -383,14 +387,18 @@ window.FootvolleyMode = {
     if (!s || !this.p1 || !this.p2 || !this.ball) return;
     const ap = (p, d) => {
       if (!d) return;
-      p.x = d.x; p.y = d.y; p.vx = d.vx || 0; p.facing = d.f; p.score = d.sc;
+      if (typeof p._tx !== "number") { p.x = d.x; p.y = d.y; }
+      p._tx = d.x; p._ty = d.y; p.vx = d.vx || 0; p.facing = d.f; p.score = d.sc;
       p.kickTimer = d.kt || 0; p.kickType = d.kty || "touch";
       p.squashX = d.sx || 1; p.squashY = d.sy || 1; p.spin = d.sp || 0;
     };
     ap(this.p1, s.p1);
     ap(this.p2, s.p2);
     if (s.b) {
-      this.ball.x = s.b.x; this.ball.y = s.b.y; this.ball.rot = s.b.rot || 0;
+      if (typeof this.ball._tx !== "number" || Math.hypot(s.b.x - this.ball.x, s.b.y - this.ball.y) > 180) {
+        this.ball.x = s.b.x; this.ball.y = s.b.y;
+      }
+      this.ball._tx = s.b.x; this.ball._ty = s.b.y; this.ball.rot = s.b.rot || 0;
       this.ball.waitingServe = Boolean(s.b.ws);
       if (s.b.fi > 0.1) this.trail.push({ x: this.ball.x, y: this.ball.y, r: this.ball.r * 0.85, life: 0.2 });
     }

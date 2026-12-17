@@ -1,38 +1,49 @@
 // Sistema de Salas Online 1v1:
-// - Lobby (lista pública, código, senha, limite 2/2) via Firebase Realtime Database
-// - Transporte em tempo real de baixa latência via WebRTC P2P (PeerJS) com fallback automático para Firebase
+// - WebSocket persistente oficial do Firebase Realtime Database (zero handshake HTTP por pacote!)
+// - WebRTC P2P (PeerJS) opcional quando a rede permitir conexão direta local
 
 window.NetLobby = {
+  DB_URL: "https://jogo-arcade-salas-default-rtdb.firebaseio.com",
   BASE_URL: "https://jogo-arcade-salas-default-rtdb.firebaseio.com/rooms",
+  db: null,
+  roomRef: null,
   roomCode: null,
   role: null, // "host" | "guest"
   roomData: null,
-  es: null,
   peer: null,
   p2pConn: null,
   onRoomUpdate: null,
   onStatePacket: null,
   onInputPacket: null,
   _lastStateSend: 0,
-  _stateBusy: false,
   _lastInputSend: 0,
-  _inputBusy: false,
   _lastInputSig: "",
 
-  async req(path, method = "GET", body = null) {
-    const opts = { method, headers: { "Content-Type": "application/json" } };
-    if (body !== null) opts.body = JSON.stringify(body);
-    const res = await fetch(`${this.BASE_URL}${path}.json`, opts);
-    if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
-    return res.json();
+  ensureDB() {
+    if (this.db) return this.db;
+    if (window.firebase && window.firebase.database) {
+      if (!window.firebase.apps.length) {
+        window.firebase.initializeApp({ databaseURL: this.DB_URL });
+      }
+      this.db = window.firebase.database();
+    }
+    return this.db;
   },
 
   initP2P(code, role) {
     this.closeP2P();
     if (typeof window.Peer !== "function") return;
     const hostPeerId = `msgas-sala-${code}`;
+    const peerOpts = {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ]
+      }
+    };
     try {
-      const peer = role === "host" ? new window.Peer(hostPeerId) : new window.Peer();
+      const peer = role === "host" ? new window.Peer(hostPeerId, peerOpts) : new window.Peer(peerOpts);
       this.peer = peer;
 
       const bindConn = (conn) => {
@@ -75,9 +86,10 @@ window.NetLobby = {
 
   async createRoom({ name, mode, isPublic, password, hostKey, hostName }) {
     await this.leaveRoom();
+    const db = this.ensureDB();
     let code = String(1000 + Math.floor(Math.random() * 9000));
-    const existing = await this.req(`/${code}`);
-    if (existing) code = String(1000 + Math.floor(Math.random() * 9000));
+    const snap = await db.ref(`rooms/${code}`).once("value");
+    if (snap.exists()) code = String(1000 + Math.floor(Math.random() * 9000));
 
     const payload = {
       code,
@@ -92,7 +104,10 @@ window.NetLobby = {
       updatedAt: Date.now()
     };
 
-    await this.req(`/${code}`, "PUT", payload);
+    const ref = db.ref(`rooms/${code}`);
+    await ref.set(payload);
+    ref.onDisconnect().remove();
+
     this.roomCode = code;
     this.role = "host";
     this.roomData = payload;
@@ -102,7 +117,9 @@ window.NetLobby = {
   },
 
   async listPublicRooms() {
-    const all = await this.req("");
+    const db = this.ensureDB();
+    const snap = await db.ref("rooms").once("value");
+    const all = snap.val();
     if (!all) return [];
     const now = Date.now();
     return Object.values(all)
@@ -115,7 +132,10 @@ window.NetLobby = {
     const cleanCode = String(code || "").trim();
     if (!cleanCode) throw new Error("Informe o código da sala!");
 
-    const room = await this.req(`/${cleanCode}`);
+    const db = this.ensureDB();
+    const ref = db.ref(`rooms/${cleanCode}`);
+    const snap = await ref.once("value");
+    const room = snap.val();
     if (!room) throw new Error("Sala não encontrada!");
     if (room.guest) throw new Error("Sala cheia (2/2)! Limite de 2 pessoas.");
     if (room.hasPassword && String(room.password || "") !== String(password || "").trim()) {
@@ -123,10 +143,8 @@ window.NetLobby = {
     }
 
     const guestObj = { key: guestKey, name: guestName };
-    await this.req(`/${cleanCode}`, "PATCH", {
-      guest: guestObj,
-      updatedAt: Date.now()
-    });
+    await ref.update({ guest: guestObj, updatedAt: Date.now() });
+    ref.child("guest").onDisconnect().remove();
 
     room.guest = guestObj;
     this.roomCode = cleanCode;
@@ -138,72 +156,48 @@ window.NetLobby = {
   },
 
   listenRoom(code) {
-    if (this.es) {
-      this.es.close();
-      this.es = null;
-    }
-    const es = new EventSource(`${this.BASE_URL}/${code}.json`);
-    this.es = es;
+    const db = this.ensureDB();
+    if (this.roomRef) this.roomRef.off();
+    const ref = db.ref(`rooms/${code}`);
+    this.roomRef = ref;
 
-    const handlePatch = (path, data) => {
-      if (!this.roomData) return;
-      const p2pActive = Boolean(this.p2pConn && this.p2pConn.open);
-      if (path === "/") {
-        if (data === null) {
-          this.roomData = null;
-          if (this.onRoomUpdate) this.onRoomUpdate(null);
-          return;
-        }
-        this.roomData = data;
-        if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
-        if (!p2pActive && this.role === "guest" && data.state && this.onStatePacket) {
-          this.onStatePacket(data.state);
-        }
-        if (!p2pActive && this.role === "host" && data.p2Input && this.onInputPacket) {
-          this.onInputPacket(data.p2Input);
-        }
-      } else if (path === "/state") {
-        this.roomData.state = data;
-        if (!p2pActive && this.role === "guest" && data && this.onStatePacket) this.onStatePacket(data);
-      } else if (path === "/p2Input") {
-        this.roomData.p2Input = data;
-        if (!p2pActive && this.role === "host" && data && this.onInputPacket) this.onInputPacket(data);
-      } else if (path.startsWith("/")) {
-        const key = path.slice(1).split("/")[0];
-        if (path === `/${key}`) {
-          this.roomData[key] = data;
-          if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
-        } else {
-          this.req(`/${code}`).then((fresh) => {
-            this.roomData = fresh;
-            if (this.onRoomUpdate) this.onRoomUpdate(fresh);
-          }).catch(() => {});
-        }
+    // Escuta meta da sala (status, guest, encerramento)
+    ref.on("value", (snap) => {
+      const data = snap.val();
+      if (!data) {
+        this.roomData = null;
+        if (this.onRoomUpdate) this.onRoomUpdate(null);
+        return;
       }
-    };
-
-    es.addEventListener("put", (e) => {
-      try {
-        const msg = JSON.parse(e.data);
-        handlePatch(msg.path, msg.data);
-      } catch (_) {}
+      const prevStatus = this.roomData?.status;
+      const prevGuest = Boolean(this.roomData?.guest);
+      this.roomData = data;
+      if (prevStatus !== data.status || prevGuest !== Boolean(data.guest)) {
+        if (this.onRoomUpdate) this.onRoomUpdate(data);
+      }
     });
 
-    es.addEventListener("patch", (e) => {
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg.path === "/" && msg.data && typeof msg.data === "object") {
-          Object.entries(msg.data).forEach(([k, v]) => handlePatch(`/${k}`, v));
-        } else {
-          handlePatch(msg.path, msg.data);
+    if (this.role === "guest") {
+      ref.child("state").on("value", (snap) => {
+        const p2pActive = Boolean(this.p2pConn && this.p2pConn.open);
+        if (!p2pActive && snap.exists() && this.onStatePacket) {
+          this.onStatePacket(snap.val());
         }
-      } catch (_) {}
-    });
+      });
+    } else if (this.role === "host") {
+      ref.child("p2Input").on("value", (snap) => {
+        const p2pActive = Boolean(this.p2pConn && this.p2pConn.open);
+        if (!p2pActive && snap.exists() && this.onInputPacket) {
+          this.onInputPacket(snap.val());
+        }
+      });
+    }
   },
 
   async startMatch() {
     if (!this.roomCode || this.role !== "host") return;
-    await this.req(`/${this.roomCode}`, "PATCH", {
+    const db = this.ensureDB();
+    await db.ref(`rooms/${this.roomCode}`).update({
       status: "playing",
       state: null,
       p2Input: null,
@@ -215,27 +209,18 @@ window.NetLobby = {
     if (!this.roomCode || this.role !== "host") return;
     const now = performance.now();
 
-    // Via rápida P2P (WebRTC DataChannel local ~2ms no mesmo Wi-Fi a ~40Hz!)
     if (this.p2pConn && this.p2pConn.open) {
-      if (now - this._lastStateSend < 24) return;
+      if (now - this._lastStateSend < 22) return;
       this._lastStateSend = now;
-      try {
-        this.p2pConn.send({ t: "s", d: stateObj });
-      } catch (_) {}
+      try { this.p2pConn.send({ t: "s", d: stateObj }); } catch (_) {}
       return;
     }
 
-    // Fallback Firebase REST caso WebRTC esteja bloqueado na rede
-    if (this._stateBusy || now - this._lastStateSend < 55) return;
+    // Via WebSocket persistente do Firebase (sem handshake HTTP!)
+    if (now - this._lastStateSend < 33) return;
     this._lastStateSend = now;
-    this._stateBusy = true;
-    fetch(`${this.BASE_URL}/${this.roomCode}/state.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(stateObj)
-    })
-      .catch(() => {})
-      .finally(() => { this._stateBusy = false; });
+    const db = this.ensureDB();
+    if (db) db.ref(`rooms/${this.roomCode}/state`).set(stateObj);
   },
 
   sendGuestInput(inputObj) {
@@ -243,38 +228,27 @@ window.NetLobby = {
     const now = performance.now();
     const payload = { ...inputObj, ts: Date.now() };
 
-    // Via rápida P2P (WebRTC DataChannel)
     if (this.p2pConn && this.p2pConn.open) {
-      if (now - this._lastInputSend < 20) return;
+      if (now - this._lastInputSend < 18) return;
       this._lastInputSend = now;
-      try {
-        this.p2pConn.send({ t: "i", d: payload });
-      } catch (_) {}
+      try { this.p2pConn.send({ t: "i", d: payload }); } catch (_) {}
       return;
     }
 
-    // Fallback Firebase REST
-    if (this._inputBusy) return;
-    const sig = `${Math.round(inputObj.mx * 10)}|${inputObj.jump ? 1 : 0}|${inputObj.act1 ? 1 : 0}|${inputObj.act2 ? 1 : 0}`;
-    if (sig === this._lastInputSig && now - this._lastInputSend < 120) return;
-    if (now - this._lastInputSend < 45) return;
+    const sig = `${Math.round((inputObj.mx || 0) * 10)}|${Math.round((inputObj.my || 0) * 10)}|${inputObj.jump ? 1 : 0}|${inputObj.act1 ? 1 : 0}|${inputObj.act2 ? 1 : 0}`;
+    if (sig === this._lastInputSig && now - this._lastInputSend < 110) return;
+    if (now - this._lastInputSend < 28) return;
     this._lastInputSig = sig;
     this._lastInputSend = now;
-    this._inputBusy = true;
-    fetch(`${this.BASE_URL}/${this.roomCode}/p2Input.json`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    })
-      .catch(() => {})
-      .finally(() => { this._inputBusy = false; });
+    const db = this.ensureDB();
+    if (db) db.ref(`rooms/${this.roomCode}/p2Input`).set(payload);
   },
 
   async leaveRoom() {
     this.closeP2P();
-    if (this.es) {
-      this.es.close();
-      this.es = null;
+    if (this.roomRef) {
+      this.roomRef.off();
+      this.roomRef = null;
     }
     const code = this.roomCode;
     const role = this.role;
@@ -282,33 +256,14 @@ window.NetLobby = {
     this.role = null;
     this.roomData = null;
     if (!code) return;
+    const db = this.ensureDB();
+    if (!db) return;
     try {
       if (role === "host") {
-        await fetch(`${this.BASE_URL}/${code}.json`, { method: "DELETE", keepalive: true });
+        await db.ref(`rooms/${code}`).remove();
       } else if (role === "guest") {
-        await fetch(`${this.BASE_URL}/${code}.json`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ guest: null, status: "waiting" }),
-          keepalive: true
-        });
+        await db.ref(`rooms/${code}`).update({ guest: null, status: "waiting" });
       }
     } catch (_) {}
   }
 };
-
-window.addEventListener("beforeunload", () => {
-  window.NetLobby.closeP2P();
-  if (!window.NetLobby.roomCode) return;
-  const code = window.NetLobby.roomCode;
-  if (window.NetLobby.role === "host") {
-    fetch(`${window.NetLobby.BASE_URL}/${code}.json`, { method: "DELETE", keepalive: true });
-  } else if (window.NetLobby.role === "guest") {
-    fetch(`${window.NetLobby.BASE_URL}/${code}.json`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guest: null, status: "waiting" }),
-      keepalive: true
-    });
-  }
-});

@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.3)
+- **WebSocket Persistente Firebase + Interpolação 60fps (`index.html`, `src/net_lobby.js`, `src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Substituído o `fetch` REST bloqueante pelo SDK WebSocket oficial do Firebase Realtime Database (`firebase-database-compat.js`), adicionados servidores STUN ao PeerJS e implementada interpolação suave (`lerp`) no cliente Convidado para eliminar travamentos.
+
 ## 2026-12-17 (v14.2)
 - **Zero Lag no Mesmo Wi-Fi / WebRTC Direto (`index.html`, `src/net_lobby.js`):** Adicionado transporte direto P2P via **WebRTC (PeerJS DataChannel)** a ~40 Hz (`~24ms`) para troca de estado e inputs durante a partida (mantendo o Firebase apenas para o Lobby e como fallback automático se alguma rede bloquear P2P).
 
