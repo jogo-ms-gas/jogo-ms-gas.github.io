@@ -361,9 +361,12 @@ window.SoccerMode = {
       if (typeof p._tx !== "number") { p.x = d.x; p.y = d.y; }
       p._tx = d.x; p._ty = d.y; p.score = d.sc;
       if (isLocalGuest) {
-        const err = Math.hypot(d.x - p.x, d.y - p.y);
-        if (err > 55) { p.x += (d.x - p.x) * 0.55; p.y += (d.y - p.y) * 0.55; }
-        else if (err > 6) { p.x += (d.x - p.x) * 0.16; p.y += (d.y - p.y) * 0.16; }
+        const dx = d.x - p.x;
+        if (Math.abs(dx) > 120) p.x += dx * 0.38;
+        else if (Math.abs(dx) > 35) p.x += dx * 0.08;
+        if (p.y >= this.groundY - 2 && d.y >= this.groundY - 2) {
+          p.y = d.y;
+        }
       } else {
         p.vx = d.vx || 0; p.facing = d.f;
         p.kickTimer = d.kt || 0; p.kickHigh = Boolean(d.kh);

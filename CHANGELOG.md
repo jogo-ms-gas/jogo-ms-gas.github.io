@@ -1,5 +1,10 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.7)
+- **Correção de Pulo no Ar (Sem Câmera Lenta) + Retorno à Sala (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`, `src/net_lobby.js`, `index.html`, `src/game.js`):**
+  - Reconciliação vertical do Guest bloqueada durante o pulo para o boneco nunca voltar no ar ou travar em câmera lenta.
+  - Ao finalizar partida online, Host e Convidado retornam automaticamente para a Sala de Espera (com resultado exibido e seletor de modo `#waitModeSelect` para o Host) sem destruir a sala.
+
 ## 2026-12-17 (v14.6)
 - **Predição Local (0 ms no próprio boneco) + Dead Reckoning (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`, `src/net_lobby.js`, `src/game.js`):**
   - O convidado (P2) agora movimenta, pula e anima golpes localmente em 0 ms com reconciliação suave ao receber o estado do Host.

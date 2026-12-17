@@ -897,7 +897,43 @@
 
       const canStart = window.NetLobby.role === "host" && Boolean(room.guest);
       startOnlineMatchBtn.classList.toggle("hidden", !canStart);
+      const waitModeRow = document.getElementById("waitModeRow");
+      const waitModeSelect = document.getElementById("waitModeSelect");
+      if (waitModeRow && waitModeSelect) {
+        waitModeRow.classList.toggle("hidden", window.NetLobby.role !== "host");
+        waitModeSelect.value = room.mode;
+      }
     }
+
+    const waitModeSelectEl = document.getElementById("waitModeSelect");
+    if (waitModeSelectEl) {
+      waitModeSelectEl.addEventListener("change", async () => {
+        if (window.NetLobby.role === "host") {
+          await window.NetLobby.changeRoomMode(waitModeSelectEl.value);
+          if (window.NetLobby.roomData) renderWaitRoom(window.NetLobby.roomData);
+        }
+      });
+    }
+
+    window.returnOnlineToWaitRoom = async (resultMsg = "") => {
+      resetJoy();
+      releaseAction();
+      coopRole = null;
+      gameState = STATE.MENU;
+      updateTouchVisibility();
+      const banner = document.getElementById("waitResultBanner");
+      if (banner) banner.textContent = resultMsg;
+      if (window.NetLobby.role === "host") {
+        await window.NetLobby.returnToLobby();
+      }
+      if (window.NetLobby.roomData) {
+        onlineOverlay.classList.remove("hidden");
+        overlay.classList.add("hidden");
+        renderWaitRoom(window.NetLobby.roomData);
+      } else {
+        showOverlay("SALA ENCERRADA", "A sala não está mais ativa.", "VOLTAR AO MENU", true);
+      }
+    };
 
     async function loadRooms() {
       try {
@@ -958,7 +994,13 @@
       const inLobbyOrEnd = gameState === STATE.MENU || gameState === STATE.VICTORY || gameState === STATE.GAME_OVER;
       if (room.status === "playing" && room.guest && inLobbyOrEnd) {
         startOnlineMatchBtn.disabled = false;
+        const banner = document.getElementById("waitResultBanner");
+        if (banner) banner.textContent = "";
         startArcadeMode(room.mode, room);
+        return;
+      }
+      if (room.status === "waiting" && (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY || coopRole)) {
+        if (window.returnOnlineToWaitRoom) window.returnOnlineToWaitRoom();
         return;
       }
       if (!onlineOverlay.classList.contains("hidden")) {
@@ -1658,6 +1700,11 @@
       if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
       if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
       window.FightMode.update(dt, keys, joyVec, arcadeExtraInput, (won, p1Name, p2Name) => {
+        const msg = won ? `🏆 ${p1Name} nocauteou ${p2Name}!` : `🏆 ${p2Name} venceu a luta!`;
+        if (window.NetLobby && window.NetLobby.roomCode && window.returnOnlineToWaitRoom) {
+          window.returnOnlineToWaitRoom(msg);
+          return;
+        }
         gameState = STATE.VICTORY;
         showOverlay(
           won ? `VITÓRIA DE ${p1Name}!` : `${p2Name} VENCEU!`,
@@ -1674,6 +1721,11 @@
       if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
       if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
       window.SoccerMode.update(dt, keys, joyVec, arcadeExtraInput, (won, drawMatch, p1, p2) => {
+        const msg = `⚽ Placar final: ${p1.name} ${p1.score} x ${p2.score} ${p2.name}`;
+        if (window.NetLobby && window.NetLobby.roomCode && window.returnOnlineToWaitRoom) {
+          window.returnOnlineToWaitRoom(msg);
+          return;
+        }
         gameState = STATE.VICTORY;
         showOverlay(
           drawMatch ? "EMPATE NO CAMPINHO!" : won ? `GOLEADA DE ${p1.name}!` : `${p2.name} VENCEU NO PLACAR!`,
@@ -1690,6 +1742,11 @@
       if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
       if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
       window.FootvolleyMode.update(dt, keys, joyVec, arcadeExtraInput, (won, p1, p2) => {
+        const msg = `🏐 Placar final: ${p1.name} ${p1.score} x ${p2.score} ${p2.name}`;
+        if (window.NetLobby && window.NetLobby.roomCode && window.returnOnlineToWaitRoom) {
+          window.returnOnlineToWaitRoom(msg);
+          return;
+        }
         gameState = STATE.VICTORY;
         showOverlay(
           won ? `🏆 ${p1.name} CAMPEÃO DA AREIA!` : `${p2.name} VENCEU NO FUTEVÔLEI!`,

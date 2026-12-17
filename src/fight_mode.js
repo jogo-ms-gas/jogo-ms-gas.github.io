@@ -302,13 +302,12 @@ window.FightMode = {
       if (typeof f._tx !== "number") { f.x = d.x; f.y = d.y; }
       f._tx = d.x; f._ty = d.y; f.facing = d.facing; f.hp = d.hp;
       if (isLocalGuest) {
-        const err = Math.hypot(d.x - f.x, d.y - f.y);
-        if (err > 55) {
-          f.x += (d.x - f.x) * 0.55;
-          f.y += (d.y - f.y) * 0.55;
-        } else if (err > 6) {
-          f.x += (d.x - f.x) * 0.16;
-          f.y += (d.y - f.y) * 0.16;
+        const dx = d.x - f.x;
+        if (Math.abs(dx) > 120) f.x += dx * 0.38;
+        else if (Math.abs(dx) > 35) f.x += dx * 0.08;
+        // Nunca puxa Y de volta no meio do pulo (evita câmera lenta/voltar no ar), exceto se tomou hit
+        if (d.hs > 0 || (f.y >= this.groundY - 2 && d.y >= this.groundY - 2)) {
+          f.y = d.y;
         }
         f.hitStun = d.hs || 0;
       } else {

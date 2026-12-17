@@ -176,7 +176,7 @@ window.NetLobby = {
 
   leaveListeners() {
     if (!this.roomRef) return;
-    ["status", "guest", "state", "p2Input"].forEach((k) => {
+    ["status", "guest", "mode", "state", "p2Input"].forEach((k) => {
       try { this.roomRef.child(k).off(); } catch (_) {}
     });
     try { this.roomRef.off(); } catch (_) {}
@@ -214,6 +214,15 @@ window.NetLobby = {
       }
     });
 
+    ref.child("mode").on("value", (snap) => {
+      if (!this.roomData) return;
+      const m = snap.val();
+      if (m && this.roomData.mode !== m) {
+        this.roomData.mode = m;
+        if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
+      }
+    });
+
     if (this.role === "guest") {
       ref.child("state").on("value", (snap) => {
         const p2pActive = Boolean(this.p2pConn && this.p2pConn.open);
@@ -240,6 +249,26 @@ window.NetLobby = {
       p2Input: null,
       updatedAt: Date.now()
     });
+  },
+
+  async returnToLobby() {
+    if (!this.roomCode || this.role !== "host") return;
+    const db = this.ensureDB();
+    await db.ref(`rooms/${this.roomCode}`).update({
+      status: "waiting",
+      state: null,
+      p2Input: null,
+      updatedAt: Date.now()
+    }).catch(() => {});
+  },
+
+  async changeRoomMode(newMode) {
+    if (!this.roomCode || this.role !== "host") return;
+    const db = this.ensureDB();
+    await db.ref(`rooms/${this.roomCode}`).update({
+      mode: newMode,
+      updatedAt: Date.now()
+    }).catch(() => {});
   },
 
   sendState(stateObj) {
