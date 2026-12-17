@@ -299,7 +299,7 @@ window.FightMode = {
     if (!s || !this.p1 || !this.p2) return;
     const apply = (f, d, isLocalGuest) => {
       if (!d) return;
-      if (typeof f._tx !== "number") { f.x = d.x; f.y = d.y; }
+      if (!isLocalGuest && typeof f._tx !== "number") { f.x = d.x; f.y = d.y; }
       f._tx = d.x; f._ty = d.y; f.facing = d.facing; f.hp = d.hp;
       if (isLocalGuest) {
         const dx = d.x - f.x;

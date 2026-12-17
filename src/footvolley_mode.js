@@ -409,7 +409,7 @@ window.FootvolleyMode = {
     if (!s || !this.p1 || !this.p2 || !this.ball) return;
     const ap = (p, d, isLocalGuest) => {
       if (!d) return;
-      if (typeof p._tx !== "number") { p.x = d.x; p.y = d.y; }
+      if (!isLocalGuest && typeof p._tx !== "number") { p.x = d.x; p.y = d.y; }
       p._tx = d.x; p._ty = d.y; p.score = d.sc;
       if (isLocalGuest) {
         const dx = d.x - p.x;
