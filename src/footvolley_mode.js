@@ -87,7 +87,7 @@ window.FootvolleyMode = {
     const sx = server === "p1" ? 230 : 730;
     this.ball = {
       x: sx,
-      y: 260,
+      y: this.groundY - 82,
       vx: 0,
       vy: 0,
       r: 20,
@@ -161,22 +161,32 @@ window.FootvolleyMode = {
     p.squashY = 0.86;
     if (p.kickType === "bike") p.spin = 0.45;
 
-    const hitX = p.x + p.facing * 20;
-    const hitY = p.y - (inAir ? 48 : 28);
-    const dist = Math.hypot(this.ball.x - hitX, this.ball.y - hitY);
+    const side = p === this.p1 ? "p1" : "p2";
+    const isOwnServe = this.ball.waitingServe && this.serveSide === side;
+    const inReach =
+      Math.abs(this.ball.x - p.x) < 78 &&
+      this.ball.y > p.y - 132 &&
+      this.ball.y < p.y + 18;
 
-    if (dist < 82 && p.touchCd <= 0) {
-      const side = p === this.p1 ? "p1" : "p2";
+    if ((isOwnServe || inReach) && p.touchCd <= 0) {
       this.ball.waitingServe = false;
       p.touchCd = 0.22;
 
-      if (!this.registerTouch(side)) return true;
+      if (!isOwnServe && !this.registerTouch(side)) return true;
 
       const dir = p === this.p1 ? 1 : -1;
-      if (mode === "touch") {
+      if (isOwnServe) {
+        // Saque garantido por cima da rede!
+        this.touches = 0;
+        this.ball.vx = dir * (mode === "attack" ? 390 : 300);
+        this.ball.vy = mode === "attack" ? -460 : -520;
+        this.ball.fire = 0.25;
+        this.spawnComicBox(this.ball.x, this.ball.y - 42, "SAQUE!", "#0f172a", "#38bdf8");
+        window.soundFX.playTone(460, 0.08, "triangle", 0.09);
+      } else if (mode === "touch") {
         // Levantada alta controlada ou passe suave
         const nearNet = Math.abs(p.x - this.netX) < 150;
-        this.ball.vx = dir * (nearNet && this.touches >= 2 ? 245 : 105) + p.vx * 0.22;
+        this.ball.vx = dir * (nearNet && this.touches >= 2 ? 255 : 115) + p.vx * 0.22;
         this.ball.vy = -540;
         this.ball.fire = 0.15;
         const word = this.TOUCH_WORDS[Math.floor(Math.random() * this.TOUCH_WORDS.length)];
@@ -321,8 +331,11 @@ window.FootvolleyMode = {
     if (ball.x > this.netX && ball.y < this.groundY - 85 && Math.abs(ball.x - b.x) < 70 && ball.vy > -120) {
       this.jump(b);
     }
-    const dist = Math.hypot(ball.x - (b.x - 16), ball.y - (b.y - 36));
-    if (ball.x > this.netX - 10 && dist < 76 && b.touchCd <= 0 && !ball.waitingServe) {
+    const inBotReach =
+      Math.abs(ball.x - b.x) < 74 &&
+      ball.y > b.y - 125 &&
+      ball.y < b.y + 15;
+    if (ball.x > this.netX - 10 && inBotReach && b.touchCd <= 0 && !ball.waitingServe) {
       const doAttack = this.touches >= 2 || (b.y < this.groundY - 15 && Math.random() < 0.7);
       this.hitBall(b, doAttack ? "attack" : "touch");
     }
@@ -354,7 +367,7 @@ window.FootvolleyMode = {
   updateBall(dt) {
     const b = this.ball;
     if (b.waitingServe) {
-      b.y = 255 + Math.sin(this.animTime * 4) * 6;
+      b.y = (this.groundY - 82) + Math.sin(this.animTime * 4) * 6;
       if (this.serveSide === "p1") {
         this.serveWait -= dt;
         if (this.serveWait <= 0) b.waitingServe = false;

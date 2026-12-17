@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v13.1)
+- **Correção de Saque e Hitbox no Futevôlei (`src/footvolley_mode.js`):** Ajustada altura da bola no saque (`groundY - 82`), saque garantido ao pressionar `TOQUE`/`ATAQUE` (ou para o Bot sacar por cima da rede) e ampliada a área vertical de alcance do toque/cortada (`p.y - 132` até `p.y + 18`).
+
 ## 2026-12-17 (v13)
 - **Modo Futevôlei 1v1 (`src/footvolley_mode.js`, `index.html`, `src/style.css`, `src/game.js`):** Arena de areia ao pôr-do-sol com palmeiras, torcida, rede central física (`NA REDE!`), limite de 3 toques por lado, levantada (`Espaço`/`TOQUE`), Shark Attack e Bicicleta no ar (`E`/`ATAQUE`), partida até 7 pontos e caixas HQ cômicas.
 
