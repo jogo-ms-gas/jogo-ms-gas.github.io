@@ -526,6 +526,7 @@
   overlayBtn.addEventListener("click", (e) => { e.currentTarget.blur(); handleOverlayAction(); });
   modeCards.forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (!btn.dataset.mode) return;
       window.soundFX.ensureContext();
       openCharStep(btn.dataset.mode);
     });
@@ -741,8 +742,13 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  let coopRole = null; // null | "host" | "guest"
+  const coopPartner = { x: 0, y: 0, facing: 1, moving: false, stepPhase: 0, key: "valdir", name: "P2" };
+  const coopGuestInput = { mx: 0, my: 0, act1: false, ts: 0 };
+
   function startArcadeMode(mode, onlineRoom = null) {
     storyMode = false;
+    coopRole = null;
     hidePhone();
     closeGaugeMinigame();
     window.soundFX.stopChaseMusic();
@@ -751,7 +757,23 @@
     const p2Key = onlineRoom ? onlineRoom.guest.key : resolveBotKey();
     const netRole = onlineRoom ? window.NetLobby.role : null;
 
-    if (mode === "FIGHT") {
+    if (mode === "COOP_FIELD") {
+      selectedCharKey = p1Key;
+      player.name = CHARACTERS[p1Key]?.name || "P1";
+      hearts = MAX_HEARTS;
+      totalRunTime = 0;
+      loadLevel(0);
+      coopRole = netRole;
+      coopPartner.key = p2Key;
+      coopPartner.name = CHARACTERS[p2Key]?.name || "P2";
+      coopPartner.x = player.x + 36;
+      coopPartner.y = player.y;
+      coopPartner.facing = 1;
+      coopPartner.moving = false;
+      gameState = STATE.PLAYING;
+      stageTitleEl.textContent = `🚐 COOP CAMPO GRANDE: ${player.name} & ${coopPartner.name}`;
+      statusHintEl.textContent = "Achem o vazamento juntos! P1 e P2 no mesmo mapa!";
+    } else if (mode === "FIGHT") {
       window.FightMode.init(p1Key, p2Key, CHARACTERS, netRole);
       gameState = STATE.FIGHT;
       stageTitleEl.textContent = `🥊 LUTA 1v1: ${CHARACTERS[p1Key]?.name || "P1"} vs ${CHARACTERS[p2Key]?.name || "P2"}`;
@@ -817,7 +839,12 @@
     });
     onlineCharSelect.value = selectedCharKey;
 
-    const MODE_NAMES = { FIGHT: "🥊 Luta 1v1", SOCCER: "⚽ Futebol", FOOTVOLLEY: "🏐 Futevôlei" };
+    const MODE_NAMES = {
+      FIGHT: "🥊 Luta 1v1",
+      SOCCER: "⚽ Futebol",
+      FOOTVOLLEY: "🏐 Futevôlei",
+      COOP_FIELD: "🚐 Campo Grande (Coop 2P)"
+    };
     let pollTimer = null;
 
     function showTab(tab) {
@@ -915,7 +942,8 @@
 
     window.NetLobby.onRoomUpdate = (room) => {
       if (!room) {
-        if (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY) {
+        if (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY || coopRole) {
+          coopRole = null;
           gameState = STATE.MENU;
           showOverlay("SALA ENCERRADA", "O criador da sala saiu da partida.", "VOLTAR AO MENU", true);
         } else {
@@ -937,12 +965,33 @@
       if (gameState === STATE.FIGHT) window.FightMode.setRemoteInput(inp);
       else if (gameState === STATE.SOCCER) window.SoccerMode.setRemoteInput(inp);
       else if (gameState === STATE.FOOTVOLLEY) window.FootvolleyMode.setRemoteInput(inp);
+      else if (gameState === STATE.PLAYING && coopRole === "host" && inp) {
+        coopGuestInput.mx = inp.mx || 0;
+        coopGuestInput.my = inp.my || 0;
+        coopGuestInput.act1 = Boolean(inp.act1);
+      }
     };
 
     window.NetLobby.onStatePacket = (st) => {
       if (gameState === STATE.FIGHT) window.FightMode.applyNetState(st);
       else if (gameState === STATE.SOCCER) window.SoccerMode.applyNetState(st);
       else if (gameState === STATE.FOOTVOLLEY) window.FootvolleyMode.applyNetState(st);
+      else if (gameState === STATE.PLAYING && coopRole === "guest" && st) {
+        if (st.p1) {
+          player.x = st.p1.x; player.y = st.p1.y; player.facing = st.p1.f; player.moving = Boolean(st.p1.m);
+        }
+        if (st.p2) {
+          coopPartner.x = st.p2.x; coopPartner.y = st.p2.y; coopPartner.facing = st.p2.f; coopPartner.moving = Boolean(st.p2.m);
+        }
+        if (typeof st.t === "number") timeLeft = st.t;
+        if (typeof st.h === "number") hearts = st.h;
+        if (st.vc && leakTramo) leakTramo.valveClosed = true;
+        if (st.fin) {
+          coopRole = null;
+          gameState = STATE.VICTORY;
+          showOverlay("VAZAMENTO REPARADO EM EQUIPE!", "Vocês resolveram a emergência juntos em Campo Grande!", "VOLTAR AO MENU", true);
+        }
+      }
     };
 
     openOnlineLobbyBtn.addEventListener("click", () => {
@@ -975,6 +1024,8 @@
     });
 
     refreshRoomsBtn.addEventListener("click", loadRooms);
+    const quickGoCreateBtn = document.getElementById("quickGoCreateBtn");
+    if (quickGoCreateBtn) quickGoCreateBtn.addEventListener("click", () => showTab("create"));
 
     createRoomBtn.addEventListener("click", async () => {
       onlineError.textContent = "";
@@ -1660,7 +1711,41 @@
       return;
     }
 
+    if (coopRole === "guest") {
+      let mx = 0, my = 0;
+      if (keys["a"] || keys["arrowleft"]) mx -= 1;
+      if (keys["d"] || keys["arrowright"]) mx += 1;
+      if (keys["w"] || keys["arrowup"]) my -= 1;
+      if (keys["s"] || keys["arrowdown"]) my += 1;
+      if (joyVec && joyVec.active) { mx = joyVec.x; my = joyVec.y; }
+      const act1 = Boolean(keys[" "] || keys["e"]);
+      window.NetLobby.sendGuestInput({ mx, my, act1, act2: false });
+      if (coopPartner.moving) coopPartner.stepPhase += dt * 12;
+      camX = Math.max(0, Math.min(Math.max(0, activeLevel.worldW - viewW), coopPartner.x - viewW / 2));
+      camY = Math.max(0, Math.min(Math.max(0, activeLevel.worldH - viewH), coopPartner.y - viewH / 2));
+      const gDist = Math.hypot(coopPartner.x - leakPoint.x, coopPartner.y - leakPoint.y);
+      updateHUD(Math.max(0, Math.min(1, 1 - gDist / DETECT_MAX_DIST)));
+      return;
+    }
+
     movePlayer(dt);
+    if (coopRole === "host") {
+      const sp = 185 * dt;
+      coopPartner.moving = Math.abs(coopGuestInput.mx) > 0.1 || Math.abs(coopGuestInput.my) > 0.1;
+      if (coopPartner.moving) {
+        coopPartner.x = Math.max(20, Math.min(activeLevel.worldW - 20, coopPartner.x + coopGuestInput.mx * sp));
+        coopPartner.y = Math.max(20, Math.min(activeLevel.worldH - 20, coopPartner.y + coopGuestInput.my * sp));
+        if (Math.abs(coopGuestInput.mx) > 0.15) coopPartner.facing = coopGuestInput.mx > 0 ? 1 : -1;
+        coopPartner.stepPhase += dt * 12;
+      }
+      window.NetLobby.sendState({
+        p1: { x: Math.round(player.x), y: Math.round(player.y), f: player.facing, m: player.moving ? 1 : 0 },
+        p2: { x: Math.round(coopPartner.x), y: Math.round(coopPartner.y), f: coopPartner.facing, m: coopPartner.moving ? 1 : 0 },
+        t: Math.ceil(timeLeft),
+        h: hearts,
+        vc: leakTramo && leakTramo.valveClosed ? 1 : 0
+      });
+    }
     updateInteractions(dt);
     updateCarsAndHazards(dt);
 
@@ -1900,8 +1985,9 @@
     // 13. Carros com faróis alinhados às rotas
     for (const c of cars) drawCar(c);
 
-    // 14. Jogador
+    // 14. Jogador (e parceiro Coop se online)
     drawPlayer();
+    if (coopRole) drawCoopPartner();
 
     // 15. Prompt de interação
     if (activeTarget && gameState === STATE.PLAYING) {
@@ -2353,6 +2439,38 @@
     ctx.fillRect(-c.w / 2, c.h / 2 - 7, 3, 5);
 
     ctx.restore();
+  }
+
+  function drawCoopPartner() {
+    const ch = CHARACTERS[coopPartner.key];
+    const bob = coopPartner.moving ? Math.abs(Math.sin(coopPartner.stepPhase)) * 3 : 0;
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(coopPartner.x, coopPartner.y + 14, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spriteH = 54;
+    const aspect = ch && ch.loaded && ch.img.naturalHeight > 0 ? ch.img.naturalWidth / ch.img.naturalHeight : 0.45;
+    const spriteW = Math.round(spriteH * aspect);
+    ctx.save();
+    ctx.translate(coopPartner.x, coopPartner.y + 12 - bob);
+    ctx.scale(coopPartner.facing, 1);
+    if (ch && ch.loaded) ctx.drawImage(ch.img, -spriteW / 2, -spriteH, spriteW, spriteH);
+    else { ctx.fillStyle = "#ff4d6d"; ctx.fillRect(-10, -34, 20, 34); }
+    ctx.restore();
+
+    const tagW = 58;
+    const tagX = coopPartner.x - tagW / 2;
+    const tagY = coopPartner.y - spriteH - 10 - bob;
+    ctx.fillStyle = "#101726";
+    ctx.fillRect(tagX, tagY, tagW, 14);
+    ctx.strokeStyle = "#06d6a0";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tagX, tagY, tagW, 14);
+    ctx.fillStyle = "#06d6a0";
+    ctx.font = "bold 9px Courier New";
+    ctx.textAlign = "center";
+    ctx.fillText(coopPartner.name, coopPartner.x, tagY + 10);
   }
 
   function drawPlayer() {

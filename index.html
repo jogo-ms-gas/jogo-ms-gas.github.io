@@ -365,7 +365,10 @@
             </div>
             <div class="online-list-head">
               <span>Salas Públicas Abertas:</span>
-              <button class="back-mode-btn" id="refreshRoomsBtn" type="button">🔄 Atualizar</button>
+              <div style="display:flex;gap:6px;">
+                <button class="back-mode-btn" id="quickGoCreateBtn" type="button">+ CRIAR SALA</button>
+                <button class="back-mode-btn" id="refreshRoomsBtn" type="button">🔄 Atualizar</button>
+              </div>
             </div>
             <div class="online-rooms-list" id="onlineRoomsList">
               <div class="online-empty">Carregando salas...</div>
@@ -380,6 +383,7 @@
                 <option value="FIGHT">🥊 Luta 1v1</option>
                 <option value="SOCCER">⚽ Futebol Cabeçudo</option>
                 <option value="FOOTVOLLEY">🏐 Futevôlei</option>
+                <option value="COOP_FIELD">🚐 Campo Grande (Coop 2P)</option>
               </select>
               <select id="createRoomVis" class="dispatch-select">
                 <option value="public">🌐 Sala Pública (aparece na lista)</option>

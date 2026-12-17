@@ -1,5 +1,9 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.1)
+- **Correção do Botão `🌐 SALAS ONLINE` (`src/game.js`):** Impedido que o clique em `#openOnlineLobbyBtn` disparasse o listener de `.mode-card` sem `data-mode`, abrindo o painel `#onlineOverlay` corretamente.
+- **Botão `+ CRIAR SALA` visível + Modo Campo Cooperativo (`index.html`, `src/game.js`):** Adicionado atalho `+ CRIAR SALA` direto na tela de entrada e incluído `🚐 Campo Grande (Coop 2P)` no seletor de modo das salas online.
+
 ## 2026-12-17 (v14)
 - **Salas Online 1v1 (`src/net_lobby.js`, `index.html`, `src/style.css`, `src/game.js`):** Lobby multiplayer via Firebase Realtime Database (`jogo-arcade-salas-default-rtdb.firebaseio.com`) com criação de sala (nome, código de 4 dígitos, pública/privada, senha opcional, limite estrito de 2 jogadores), listagem ao vivo de salas públicas e entrada por código.
 - **Multiplayer nos 3 Modos Arcade (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Sincronização em tempo real entre Host (P1) e Convidado (P2) para jogar PC ↔ Celular em **Luta 1v1**, **Futebol Cabeçudo** e **Futevôlei**.
