@@ -221,13 +221,13 @@ window.SoccerMode = {
       if (act2) extraInput.act2Buf = 0;
       if (jump) extraInput.jumpBuf = 0;
 
-      // Predição local de P2 (0ms de delay!) + Dead Reckoning da bola
+      // Predição local de P2 (0ms de delay!) + chute preditivo + Dead Reckoning da bola
       this.p2.vx = mx * 320;
       if (Math.abs(mx) > 0.15) this.p2.facing = mx > 0 ? 1 : -1;
       if (jump && !this._guestJumpHeld) this.jump(this.p2);
       this._guestJumpHeld = jump;
-      if (act1 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickHigh = false; }
-      if (act2 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickHigh = true; }
+      if (act1 && this.p2.kickTimer <= 0) this.kick(this.p2, false);
+      if (act2 && this.p2.kickTimer <= 0) this.kick(this.p2, true);
       this.updatePlayer(this.p2, dt);
 
       if (typeof this.p1._tx === "number") this.p1.x += (this.p1._tx - this.p1.x) * Math.min(1, dt * 36);

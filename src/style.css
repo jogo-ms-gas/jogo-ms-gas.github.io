@@ -499,11 +499,58 @@ kbd {
 }
 .online-char-row {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   margin-bottom: 8px;
   font-size: 11px;
+}
+
+.online-char-label {
+  color: #cbd5e1;
+}
+
+.online-char-label strong {
+  color: #06d6a0;
+}
+
+.online-char-grid {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+.online-char-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 2px solid #334155;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: bold;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.online-char-card img {
+  height: 36px;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.online-char-card.selected {
+  border-color: #06d6a0;
+  background: rgba(6, 214, 160, 0.16);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(6, 214, 160, 0.25);
 }
 .online-pane.hidden { display: none; }
 .online-code-bar {

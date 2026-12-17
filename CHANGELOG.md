@@ -1,5 +1,10 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.8)
+- **Seletor Visual de Personagem no Online (`index.html`, `src/style.css`, `src/game.js`):** Substituído o `<select>` de nomes por faixa visual com os avatares pixel art dos 20 personagens (`#onlineCharGrid`), responsiva para celular e PC.
+- **Troca de Modo na Sala Garantida (`src/net_lobby.js`, `src/game.js`):** `startMatch(mode)` agora grava o modo escolhido junto com `status: "playing"` e o convidado recarrega o estado completo da sala antes de iniciar, garantindo que Futebol, Futevôlei, Luta ou Campo Coop abram corretamente após trocar de modo.
+- **Chute/Toque Preditivo 0 ms no Futebol e Futevôlei (`src/soccer_mode.js`, `src/footvolley_mode.js`):** Convidado agora aplica impulso preditivo imediato na bola ao chutar/levantar/atacar, igualando a precisão da Luta.
+
 ## 2026-12-17 (v14.7)
 - **Correção de Pulo no Ar (Sem Câmera Lenta) + Retorno à Sala (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`, `src/net_lobby.js`, `index.html`, `src/game.js`):**
   - Reconciliação vertical do Guest bloqueada durante o pulo para o boneco nunca voltar no ar ou travar em câmera lenta.

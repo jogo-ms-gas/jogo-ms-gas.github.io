@@ -189,8 +189,8 @@ window.NetLobby = {
     const ref = db.ref(`rooms/${code}`);
     this.roomRef = ref;
 
-    // Escuta apenas status e guest (nunca o nó pai inteiro, para não receber state/p2Input duplicados!)
-    ref.child("status").on("value", (snap) => {
+    // Escuta apenas status, mode e guest (nunca o nó pai inteiro)
+    ref.child("status").on("value", async (snap) => {
       const val = snap.val();
       if (val === null) {
         this.roomData = null;
@@ -199,6 +199,12 @@ window.NetLobby = {
       }
       if (!this.roomData) return;
       if (this.roomData.status !== val) {
+        if (val === "playing") {
+          try {
+            const full = await ref.once("value");
+            if (full.exists()) this.roomData = full.val();
+          } catch (_) {}
+        }
         this.roomData.status = val;
         if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
       }
@@ -240,10 +246,13 @@ window.NetLobby = {
     }
   },
 
-  async startMatch() {
+  async startMatch(modeOverride = null) {
     if (!this.roomCode || this.role !== "host") return;
     const db = this.ensureDB();
+    const chosenMode = modeOverride || (this.roomData && this.roomData.mode) || "FIGHT";
+    if (this.roomData) this.roomData.mode = chosenMode;
     await db.ref(`rooms/${this.roomCode}`).update({
+      mode: chosenMode,
       status: "playing",
       state: null,
       p2Input: null,

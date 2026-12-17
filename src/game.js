@@ -808,7 +808,8 @@
     const openOnlineLobbyBtn = document.getElementById("openOnlineLobbyBtn");
     const closeOnlineBtn = document.getElementById("closeOnlineBtn");
     const onlineTabs = document.querySelectorAll(".online-tab");
-    const onlineCharSelect = document.getElementById("onlineCharSelect");
+    const onlineCharGrid = document.getElementById("onlineCharGrid");
+    const onlineSelectedCharName = document.getElementById("onlineSelectedCharName");
     const onlineJoinPane = document.getElementById("onlineJoinPane");
     const onlineCreatePane = document.getElementById("onlineCreatePane");
     const onlineWaitPane = document.getElementById("onlineWaitPane");
@@ -835,13 +836,28 @@
 
     if (!onlineOverlay || !window.NetLobby) return;
 
-    Object.entries(CHARACTERS).forEach(([k, ch]) => {
-      const opt = document.createElement("option");
-      opt.value = k;
-      opt.textContent = ch.name;
-      onlineCharSelect.appendChild(opt);
-    });
-    onlineCharSelect.value = selectedCharKey;
+    let onlineCharKey = selectedCharKey;
+    function renderOnlineCharGrid() {
+      if (!onlineCharGrid) return;
+      onlineCharGrid.innerHTML = "";
+      Object.entries(CHARACTERS).forEach(([k, ch]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `online-char-card${k === onlineCharKey ? " selected" : ""}`;
+        btn.innerHTML = `<img src="${ch.src}" alt="${ch.name}"><span>${ch.name}</span>`;
+        btn.addEventListener("click", () => {
+          onlineCharKey = k;
+          if (onlineSelectedCharName) onlineSelectedCharName.textContent = ch.name;
+          onlineCharGrid.querySelectorAll(".online-char-card").forEach((c) => c.classList.remove("selected"));
+          btn.classList.add("selected");
+        });
+        onlineCharGrid.appendChild(btn);
+      });
+      if (onlineSelectedCharName && CHARACTERS[onlineCharKey]) {
+        onlineSelectedCharName.textContent = CHARACTERS[onlineCharKey].name;
+      }
+    }
+    renderOnlineCharGrid();
 
     const MODE_NAMES = {
       FIGHT: "🥊 Luta 1v1",
@@ -961,7 +977,7 @@
               pass = window.prompt(`Digite a senha da sala "${r.name}":`) || "";
             }
             try {
-              const key = onlineCharSelect.value;
+              const key = onlineCharKey;
               const joined = await window.NetLobby.joinRoom({
                 code: r.code,
                 password: pass,
@@ -1043,7 +1059,8 @@
 
     openOnlineLobbyBtn.addEventListener("click", () => {
       window.soundFX.ensureContext();
-      onlineCharSelect.value = selectedCharKey;
+      onlineCharKey = selectedCharKey;
+      renderOnlineCharGrid();
       overlay.classList.add("hidden");
       onlineOverlay.classList.remove("hidden");
       showTab("join");
@@ -1077,7 +1094,7 @@
     createRoomBtn.addEventListener("click", async () => {
       onlineError.textContent = "";
       try {
-        const key = onlineCharSelect.value;
+        const key = onlineCharKey;
         const room = await window.NetLobby.createRoom({
           name: createRoomName.value,
           mode: createRoomMode.value,
@@ -1095,7 +1112,7 @@
     joinByCodeBtn.addEventListener("click", async () => {
       onlineError.textContent = "";
       try {
-        const key = onlineCharSelect.value;
+        const key = onlineCharKey;
         const room = await window.NetLobby.joinRoom({
           code: joinCodeInput.value,
           password: joinPassInput.value,
@@ -1110,9 +1127,10 @@
 
     startOnlineMatchBtn.addEventListener("click", async () => {
       startOnlineMatchBtn.disabled = true;
-      await window.NetLobby.startMatch();
+      const chosenMode = waitModeSelectEl ? waitModeSelectEl.value : window.NetLobby.roomData?.mode;
+      await window.NetLobby.startMatch(chosenMode);
       if (window.NetLobby.roomData && window.NetLobby.roomData.guest) {
-        startArcadeMode(window.NetLobby.roomData.mode, window.NetLobby.roomData);
+        startArcadeMode(chosenMode || window.NetLobby.roomData.mode, window.NetLobby.roomData);
       }
     });
 

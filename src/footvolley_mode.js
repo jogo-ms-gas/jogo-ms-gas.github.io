@@ -284,13 +284,26 @@ window.FootvolleyMode = {
       if (act2) extraInput.act2Buf = 0;
       if (jump) extraInput.jumpBuf = 0;
 
-      // Predição local de P2 (0ms de delay!) + Dead Reckoning da bola
+      // Predição local de P2 (0ms de delay!) + toque/ataque preditivo + Dead Reckoning da bola
       this.p2.vx = mx * 320;
       if (Math.abs(mx) > 0.15) this.p2.facing = mx > 0 ? 1 : -1;
       if (jump && !this._guestJumpHeld) this.jump(this.p2);
       this._guestJumpHeld = jump;
-      if (act1 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickType = "touch"; }
-      if (act2 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickType = "attack"; }
+      if ((act1 || act2) && this.p2.kickTimer <= 0) {
+        const high = act2;
+        const inAir = this.p2.y < this.groundY - 12;
+        this.p2.kickDur = 0.28;
+        this.p2.kickTimer = 0.28;
+        this.p2.kickType = high && inAir ? "bike" : high ? "attack" : "touch";
+        if (this.p2.kickType === "bike") this.p2.spin = 0.45;
+        const inReach = Math.abs(this.ball.x - this.p2.x) < 78 && this.ball.y > this.p2.y - 132 && this.ball.y < this.p2.y + 18;
+        if (inReach || (this.ball.waitingServe && this.serveSide === "p2")) {
+          this.ball.waitingServe = false;
+          this.ball.vx = -(high ? (inAir ? 500 : 410) : 180);
+          this.ball.vy = high ? (inAir ? -240 : -430) : -540;
+          window.soundFX.playTone(high ? 590 : 420, 0.08, "triangle", 0.09);
+        }
+      }
       this.updatePlayer(this.p2, this.netX + 28, 904, dt);
 
       if (typeof this.p1._tx === "number") this.p1.x += (this.p1._tx - this.p1.x) * Math.min(1, dt * 36);
