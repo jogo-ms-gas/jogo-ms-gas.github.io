@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.2)
+- **Zero Lag no Mesmo Wi-Fi / WebRTC Direto (`index.html`, `src/net_lobby.js`):** Adicionado transporte direto P2P via **WebRTC (PeerJS DataChannel)** a ~40 Hz (`~24ms`) para troca de estado e inputs durante a partida (mantendo o Firebase apenas para o Lobby e como fallback automático se alguma rede bloquear P2P).
+
 ## 2026-12-17 (v14.1)
 - **Correção do Botão `🌐 SALAS ONLINE` (`src/game.js`):** Impedido que o clique em `#openOnlineLobbyBtn` disparasse o listener de `.mode-card` sem `data-mode`, abrindo o painel `#onlineOverlay` corretamente.
 - **Botão `+ CRIAR SALA` visível + Modo Campo Cooperativo (`index.html`, `src/game.js`):** Adicionado atalho `+ CRIAR SALA` direto na tela de entrada e incluído `🚐 Campo Grande (Coop 2P)` no seletor de modo das salas online.

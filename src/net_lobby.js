@@ -1,4 +1,6 @@
-// Sistema de Salas Online 1v1 (Firebase Realtime Database REST + SSE)
+// Sistema de Salas Online 1v1:
+// - Lobby (lista pública, código, senha, limite 2/2) via Firebase Realtime Database
+// - Transporte em tempo real de baixa latência via WebRTC P2P (PeerJS) com fallback automático para Firebase
 
 window.NetLobby = {
   BASE_URL: "https://jogo-arcade-salas-default-rtdb.firebaseio.com/rooms",
@@ -6,6 +8,8 @@ window.NetLobby = {
   role: null, // "host" | "guest"
   roomData: null,
   es: null,
+  peer: null,
+  p2pConn: null,
   onRoomUpdate: null,
   onStatePacket: null,
   onInputPacket: null,
@@ -21,6 +25,52 @@ window.NetLobby = {
     const res = await fetch(`${this.BASE_URL}${path}.json`, opts);
     if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
     return res.json();
+  },
+
+  initP2P(code, role) {
+    this.closeP2P();
+    if (typeof window.Peer !== "function") return;
+    const hostPeerId = `msgas-sala-${code}`;
+    try {
+      const peer = role === "host" ? new window.Peer(hostPeerId) : new window.Peer();
+      this.peer = peer;
+
+      const bindConn = (conn) => {
+        this.p2pConn = conn;
+        conn.on("data", (msg) => {
+          if (!msg || typeof msg !== "object") return;
+          if (msg.t === "s" && this.role === "guest" && this.onStatePacket) {
+            this.onStatePacket(msg.d);
+          } else if (msg.t === "i" && this.role === "host" && this.onInputPacket) {
+            this.onInputPacket(msg.d);
+          }
+        });
+        conn.on("close", () => {
+          if (this.p2pConn === conn) this.p2pConn = null;
+        });
+      };
+
+      if (role === "host") {
+        peer.on("connection", (conn) => bindConn(conn));
+      } else {
+        peer.on("open", () => {
+          const conn = peer.connect(hostPeerId, { reliable: false });
+          bindConn(conn);
+        });
+      }
+      peer.on("error", () => {});
+    } catch (_) {}
+  },
+
+  closeP2P() {
+    if (this.p2pConn) {
+      try { this.p2pConn.close(); } catch (_) {}
+      this.p2pConn = null;
+    }
+    if (this.peer) {
+      try { this.peer.destroy(); } catch (_) {}
+      this.peer = null;
+    }
   },
 
   async createRoom({ name, mode, isPublic, password, hostKey, hostName }) {
@@ -47,6 +97,7 @@ window.NetLobby = {
     this.role = "host";
     this.roomData = payload;
     this.listenRoom(code);
+    this.initP2P(code, "host");
     return payload;
   },
 
@@ -82,6 +133,7 @@ window.NetLobby = {
     this.role = "guest";
     this.roomData = room;
     this.listenRoom(cleanCode);
+    this.initP2P(cleanCode, "guest");
     return room;
   },
 
@@ -95,6 +147,7 @@ window.NetLobby = {
 
     const handlePatch = (path, data) => {
       if (!this.roomData) return;
+      const p2pActive = Boolean(this.p2pConn && this.p2pConn.open);
       if (path === "/") {
         if (data === null) {
           this.roomData = null;
@@ -103,18 +156,18 @@ window.NetLobby = {
         }
         this.roomData = data;
         if (this.onRoomUpdate) this.onRoomUpdate(this.roomData);
-        if (this.role === "guest" && data.state && this.onStatePacket) {
+        if (!p2pActive && this.role === "guest" && data.state && this.onStatePacket) {
           this.onStatePacket(data.state);
         }
-        if (this.role === "host" && data.p2Input && this.onInputPacket) {
+        if (!p2pActive && this.role === "host" && data.p2Input && this.onInputPacket) {
           this.onInputPacket(data.p2Input);
         }
       } else if (path === "/state") {
         this.roomData.state = data;
-        if (this.role === "guest" && data && this.onStatePacket) this.onStatePacket(data);
+        if (!p2pActive && this.role === "guest" && data && this.onStatePacket) this.onStatePacket(data);
       } else if (path === "/p2Input") {
         this.roomData.p2Input = data;
-        if (this.role === "host" && data && this.onInputPacket) this.onInputPacket(data);
+        if (!p2pActive && this.role === "host" && data && this.onInputPacket) this.onInputPacket(data);
       } else if (path.startsWith("/")) {
         const key = path.slice(1).split("/")[0];
         if (path === `/${key}`) {
@@ -158,18 +211,22 @@ window.NetLobby = {
     });
   },
 
-  async finishMatchToLobby() {
-    if (!this.roomCode || this.role !== "host") return;
-    await this.req(`/${this.roomCode}`, "PATCH", {
-      status: "waiting",
-      updatedAt: Date.now()
-    }).catch(() => {});
-  },
-
   sendState(stateObj) {
-    if (!this.roomCode || this.role !== "host" || this._stateBusy) return;
+    if (!this.roomCode || this.role !== "host") return;
     const now = performance.now();
-    if (now - this._lastStateSend < 45) return;
+
+    // Via rápida P2P (WebRTC DataChannel local ~2ms no mesmo Wi-Fi a ~40Hz!)
+    if (this.p2pConn && this.p2pConn.open) {
+      if (now - this._lastStateSend < 24) return;
+      this._lastStateSend = now;
+      try {
+        this.p2pConn.send({ t: "s", d: stateObj });
+      } catch (_) {}
+      return;
+    }
+
+    // Fallback Firebase REST caso WebRTC esteja bloqueado na rede
+    if (this._stateBusy || now - this._lastStateSend < 55) return;
     this._lastStateSend = now;
     this._stateBusy = true;
     fetch(`${this.BASE_URL}/${this.roomCode}/state.json`, {
@@ -182,24 +239,39 @@ window.NetLobby = {
   },
 
   sendGuestInput(inputObj) {
-    if (!this.roomCode || this.role !== "guest" || this._inputBusy) return;
-    const sig = `${Math.round(inputObj.mx * 10)}|${inputObj.jump ? 1 : 0}|${inputObj.act1 ? 1 : 0}|${inputObj.act2 ? 1 : 0}`;
+    if (!this.roomCode || this.role !== "guest") return;
     const now = performance.now();
+    const payload = { ...inputObj, ts: Date.now() };
+
+    // Via rápida P2P (WebRTC DataChannel)
+    if (this.p2pConn && this.p2pConn.open) {
+      if (now - this._lastInputSend < 20) return;
+      this._lastInputSend = now;
+      try {
+        this.p2pConn.send({ t: "i", d: payload });
+      } catch (_) {}
+      return;
+    }
+
+    // Fallback Firebase REST
+    if (this._inputBusy) return;
+    const sig = `${Math.round(inputObj.mx * 10)}|${inputObj.jump ? 1 : 0}|${inputObj.act1 ? 1 : 0}|${inputObj.act2 ? 1 : 0}`;
     if (sig === this._lastInputSig && now - this._lastInputSend < 120) return;
-    if (now - this._lastInputSend < 42) return;
+    if (now - this._lastInputSend < 45) return;
     this._lastInputSig = sig;
     this._lastInputSend = now;
     this._inputBusy = true;
     fetch(`${this.BASE_URL}/${this.roomCode}/p2Input.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...inputObj, ts: Date.now() })
+      body: JSON.stringify(payload)
     })
       .catch(() => {})
       .finally(() => { this._inputBusy = false; });
   },
 
   async leaveRoom() {
+    this.closeP2P();
     if (this.es) {
       this.es.close();
       this.es = null;
@@ -226,6 +298,7 @@ window.NetLobby = {
 };
 
 window.addEventListener("beforeunload", () => {
+  window.NetLobby.closeP2P();
   if (!window.NetLobby.roomCode) return;
   const code = window.NetLobby.roomCode;
   if (window.NetLobby.role === "host") {
