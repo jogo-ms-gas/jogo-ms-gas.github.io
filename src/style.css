@@ -472,6 +472,7 @@ kbd {
 .mode-card.quick { border-color: #38bdf8; }
 .mode-card.fight { border-color: #ef4444; }
 .mode-card.soccer { border-color: #f59e0b; }
+.mode-card.footvolley { border-color: #fb923c; grid-column: 1 / -1; }
 
 .mode-icon { font-size: 24px; }
 .mode-card strong { font-size: 13px; }

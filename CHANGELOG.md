@@ -1,5 +1,8 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v13)
+- **Modo Futevôlei 1v1 (`src/footvolley_mode.js`, `index.html`, `src/style.css`, `src/game.js`):** Arena de areia ao pôr-do-sol com palmeiras, torcida, rede central física (`NA REDE!`), limite de 3 toques por lado, levantada (`Espaço`/`TOQUE`), Shark Attack e Bicicleta no ar (`E`/`ATAQUE`), partida até 7 pontos e caixas HQ cômicas.
+
 ## 2026-12-16 (v12.4)
 - **Correção dos Pés no Futebol Cabeçudo (`src/soccer_mode.js`):** Removidas as pernas duplicadas do recorte do sprite original (`ih * 0.52 .. 0.77` apenas tronco) e alinhadas as pernas articuladas com chuteira e animação de corrida/chute exatamente até a linha do gramado (`y = 0`).
 

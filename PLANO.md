@@ -1,18 +1,15 @@
-# PLANO — Reforma Gráfica, Física, Controles e Humor (v12)
+# PLANO — Modo Futevôlei 1v1 (v13)
 
 ## Arquitetura da Solução
-1. **Seletor Visual de Adversário (`index.html`, `src/style.css`, `src/game.js`):**
-   - Substituir o `<select>` discreto por um painel visual **"DESAFIO ARCADE: VOCÊ VS OPONENTE"** com miniatura do P1, `VS`, miniatura do oponente selecionado (ou `?` para Aleatório) e grade/botões rápidos de seleção para escolher facilmente quem enfrentar tanto na Luta quanto no Futebol.
-2. **Controles Multi-touch + Buffer (`src/game.js`):**
-   - Desacoplar teclado e joystick (não bloquear teclas se `joyVec` estiver inativo; aumentar limiar de pulo no joystick ou deixar pulo dedicado no botão `PULAR` / `W` / `↑`).
-   - Adicionar **buffer de 120ms** para `jump`, `act1` e `act2`, além de mapear `F`, `X`, `Z`, `J`, `K`, `E`, `Espaço`.
-   - Garantir que `touchstart` nos botões da direita nunca interfira no `joyTouchId` da esquerda.
-3. **Modo Luta 1v1 Turbinado (`src/fight_mode.js`):**
-   - **Cenário:** Pátio noturno detalhado da MS Gás com tanques esféricos de gás, tubulações amarelas com manômetros, refletores com feixe de luz, grade de proteção, chão com textura e **torcida de colegas MS Gás** animados ao fundo.
-   - **Animações e Física:** Colisão corpo-a-corpo, *squash & stretch* no pulo/aterrissagem, braço com luva no soco, perna com bota na bicuda/voadora, *hitstop*, *screen shake*, partículas de poeira/estrelas e **caixas explosivas de HQ** com frases engraçadas.
-4. **Futebol Cabeçudo Turbinado (`src/soccer_mode.js`):**
-   - **Cenário:** Estádio noturno da MS Gás com arquibancada animada, placas de patrocínio (`MS GÁS`, `CAMPO GRANDE`, `GÁS NATURAL`), torres de refletores com luz volumétrica, gramado com faixas, marca do meio-campo e traves com rede quadriculada e quina física.
-   - **Física e Humor:** Colisão jogador-jogador, cabeça+corpo+chuteira na bola, giro da bola com pentágonos desenhados, rastro de fogo no chute forte, animação real da chuteira girando e caixas de HQ cômicas nos chutes, defesas e gols.
+1. **Novo Módulo `src/footvolley_mode.js`:**
+   - Implementar `window.FootvolleyMode` (`init`, `update`, `draw`) com:
+     - **Arena de Areia:** pôr-do-sol dourado, palmeiras, quadra de areia com linhas demarcadas, rede central com fita superior física, torcida na beira da quadra e partículas de areia ao pular/cair.
+     - **Física e Regras:** saque alternado, contador de toques (`1/3..3/3`), toque de levantada, ataque/shark attack (com giro cômico no ar), cabeceio, colisão física na fita da rede e detecção de ponto na areia.
+     - **IA do Bot:** calcula onde a bola vai cair no lado direito, faz 1º toque de recepção/levantada quando possível e parte para o ataque/cabeceio por cima da rede.
+     - **Caixas HQ:** `"LEVANTADA!"`, `"SHARK ATTACK!"`, `"BICICLETA!"`, `"NA REDE!"`, `"CAIU NA AREIA!"`, `"PONTOOO!"`.
+2. **Integração no Menu e Loop (`index.html`, `src/style.css`, `src/game.js`):**
+   - Carregar `src/footvolley_mode.js` em `index.html` e adicionar o card `🏐 FUTEVÔLEI` em `#menuModeStep` (ajustando `.mode-grid` para suportar 5 cards de forma responsiva).
+   - Adicionar estado `FOOTVOLLEY` em `src/game.js`, suporte aos 3 botões touch (`PULAR`, `TOQUE`, `ATAQUE`), buffers de entrada e tela final.
 
 ## Riscos e Mitigações
-- **Legibilidade no celular:** Manter elementos de fundo com contraste controlado para não confundir os lutadores/bola e garantir botões touch grandes e responsivos.
+- **Ritmo da bola muito rápido no celular:** Ajustar gravidade (`820`) e altura da quadra para dar boa leitura e tempo de reação no touch.

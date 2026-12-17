@@ -161,7 +161,8 @@
     STORY: { label: "🏢 MODO HISTÓRIA (SALA CGR)", play: "▶ INICIAR MODO HISTÓRIA!", needsRival: false },
     QUICK: { label: "🚐 IR DIRETO A CAMPO", play: "▶ IR PARA CAMPO GRANDE!", needsRival: false },
     FIGHT: { label: "🥊 LUTA 1v1 (ARENA MS GÁS)", play: "▶ JOGAR LUTA 1v1!", needsRival: true },
-    SOCCER: { label: "⚽ FUTEBOL CABEÇUDO", play: "▶ JOGAR FUTEBOL!", needsRival: true }
+    SOCCER: { label: "⚽ FUTEBOL CABEÇUDO", play: "▶ JOGAR FUTEBOL!", needsRival: true },
+    FOOTVOLLEY: { label: "🏐 FUTEVÔLEI NA AREIA", play: "▶ JOGAR FUTEVÔLEI!", needsRival: true }
   };
 
   function openModeStep() {
@@ -255,6 +256,7 @@
     PLAYING: "PLAYING",
     FIGHT: "FIGHT",
     SOCCER: "SOCCER",
+    FOOTVOLLEY: "FOOTVOLLEY",
     STAGE_CLEAR: "STAGE_CLEAR",
     GAME_OVER: "GAME_OVER",
     VICTORY: "VICTORY"
@@ -351,7 +353,7 @@
   }, { passive: true });
 
   function updateTouchVisibility() {
-    const isArcade = gameState === STATE.FIGHT || gameState === STATE.SOCCER;
+    const isArcade = gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY;
     const inPlayable = gameState === STATE.CGR || gameState === STATE.DRIVE || gameState === STATE.PLAYING || isArcade;
     touchControlsEl.classList.toggle("hidden", !(touchEnabled && inPlayable));
 
@@ -364,6 +366,9 @@
     } else if (gameState === STATE.SOCCER) {
       touchActionBtn.innerHTML = "CHUTE<br><small>GOL!</small>";
       touchAct2Btn.textContent = "ALTO";
+    } else if (gameState === STATE.FOOTVOLLEY) {
+      touchActionBtn.innerHTML = "TOQUE<br><small>ALTO</small>";
+      touchAct2Btn.textContent = "ATAQUE";
     } else {
       touchActionBtn.innerHTML = "AGIR<br><small>ESPAÇO</small>";
     }
@@ -479,7 +484,7 @@
       tryGaugeHit();
       return;
     }
-    if (gameState === STATE.FIGHT || gameState === STATE.SOCCER) {
+    if (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY) {
       arcadeExtraInput.act1 = true;
       arcadeExtraInput.act1Buf = 0.14;
     }
@@ -546,6 +551,7 @@
     else if (selectedMode === "QUICK") startQuickMode();
     else if (selectedMode === "FIGHT") startArcadeMode("FIGHT");
     else if (selectedMode === "SOCCER") startArcadeMode("SOCCER");
+    else if (selectedMode === "FOOTVOLLEY") startArcadeMode("FOOTVOLLEY");
   });
 
   function toggleFullscreen() {
@@ -748,12 +754,18 @@
       stageTitleEl.textContent = `🥊 LUTA 1v1: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
       zoneBadgeEl.textContent = "ARENA LUTA";
       statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Soco • E Chute!";
-    } else {
+    } else if (gameState === STATE.SOCCER || mode === "SOCCER") {
       window.SoccerMode.init(selectedCharKey, botKey, CHARACTERS);
       gameState = STATE.SOCCER;
       stageTitleEl.textContent = `⚽ FUTEBOL CABEÇUDO: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
       zoneBadgeEl.textContent = "CAMPINHO MS GÁS";
       statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Chutar • E Chute Alto!";
+    } else {
+      window.FootvolleyMode.init(selectedCharKey, botKey, CHARACTERS);
+      gameState = STATE.FOOTVOLLEY;
+      stageTitleEl.textContent = `🏐 FUTEVÔLEI: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
+      zoneBadgeEl.textContent = "QUADRA DE AREIA";
+      statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Levantada • E Ataque/Bicicleta!";
     }
     overlay.classList.add("hidden");
     updateTouchVisibility();
@@ -1356,6 +1368,22 @@
       return;
     }
 
+    if (gameState === STATE.FOOTVOLLEY) {
+      if (arcadeExtraInput.jumpBuf > 0) arcadeExtraInput.jumpBuf = Math.max(0, arcadeExtraInput.jumpBuf - dt);
+      if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
+      if (arcadeExtraInput.act2Buf > 0) arcadeExtraInput.act2Buf = Math.max(0, arcadeExtraInput.act2Buf - dt);
+      window.FootvolleyMode.update(dt, keys, joyVec, arcadeExtraInput, (won, p1, p2) => {
+        gameState = STATE.VICTORY;
+        showOverlay(
+          won ? `🏆 ${p1.name} CAMPEÃO DA AREIA!` : `${p2.name} VENCEU NO FUTEVÔLEI!`,
+          `Placar final: ${p1.name} ${p1.score} x ${p2.score} ${p2.name}`,
+          "MODO HISTÓRIA (CGR)",
+          true
+        );
+      });
+      return;
+    }
+
     if (gameState !== STATE.PLAYING) return;
 
     totalRunTime += dt;
@@ -1519,6 +1547,18 @@
       ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
       ctx.scale(s, s);
       window.SoccerMode.draw(ctx, CHARACTERS);
+      ctx.restore();
+      return;
+    }
+
+    if (gameState === STATE.FOOTVOLLEY) {
+      ctx.fillStyle = "#0369a1";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const s = Math.min(canvas.width / 960, canvas.height / 540);
+      ctx.save();
+      ctx.translate((canvas.width - 960 * s) / 2, (canvas.height - 540 * s) / 2);
+      ctx.scale(s, s);
+      window.FootvolleyMode.draw(ctx, CHARACTERS);
       ctx.restore();
       return;
     }

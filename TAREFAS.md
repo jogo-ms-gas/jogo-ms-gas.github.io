@@ -1,7 +1,6 @@
-# TAREFAS — Reforma Arcade (v12)
+# TAREFAS — Modo Futevôlei 1v1 (v13)
 
-- [x] **T1:** Criar seletor visual de oponente (`VOCÊ vs OPONENTE`) em `index.html`, `src/style.css` e `src/game.js`.
-- [x] **T2:** Melhorar controles multi-touch, joystick e buffer de entrada (`PULAR`, `SOCO/CHUTE`, `CHUTE/ALTO`) em `src/game.js`.
-- [x] **T3:** Refazer gráficos, física, animações de soco/chute/voadora, IA e caixas HQ cômicas em `src/fight_mode.js`.
-- [x] **T4:** Refazer estádio, física completa de bola/trave/cabeça/chuteira, rastro e caixas HQ cômicas em `src/soccer_mode.js`.
-- [x] **T5:** Validar sintaxe JS, testar localmente e publicar no GitHub Pages (`https://jogo-ms-gas.github.io/`).
+- [x] **T1:** Criar `src/footvolley_mode.js` com arena de areia, rede física, regra de 3 toques, levantada, shark attack/bicicleta, IA do Bot e caixas HQ.
+- [x] **T2:** Adicionar card `🏐 FUTEVÔLEI` em `index.html` e ajustar grid/responsividade em `src/style.css`.
+- [x] **T3:** Integrar estado `STATE.FOOTVOLLEY`, controles touch/PC e vitória/derrota em `src/game.js`.
+- [x] **T4:** Validar sintaxe JS (`node --check`), testar HTTP 200 e publicar no GitHub Pages (`https://jogo-ms-gas.github.io/`).
