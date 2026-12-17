@@ -1,38 +1,34 @@
-# SPEC — Modo Futevôlei 1v1 (v13)
+# SPEC — Salas Online 1v1 (v14)
 
 ## 1. Problema
-O jogo possui os modos Luta 1v1 e Futebol Cabeçudo, mas falta um modo **Futevôlei** na areia para partidas rápidas de 1v1 contra o Bot usando qualquer um dos 20 personagens/skins (incluindo o João Praia).
+Atualmente os modos **Luta 1v1**, **Futebol Cabeçudo** e **Futevôlei** só funcionam localmente contra o Bot. O usuário quer criar **salas online** dentro do site para duas pessoas jogarem juntas em dispositivos diferentes (ex: PC vs Celular), com nome da sala, código, opção pública/privada, senha opcional e limite de 2 jogadores.
 
 ## 2. Objetivo
-Adicionar o modo **Futevôlei 1v1** (`FUTVOLEI`) jogável no navegador (PC e celular), com regras reais simplificadas (rede no meio, limite de 3 toques, sem deixar a bola cair na areia, levantada e ataque/cortada de pé/cabeça) e visual de arena de areia com efeitos HQ.
+Permitir criar e entrar em **salas online 1v1** nos modos **Luta 1v1**, **Futebol Cabeçudo** e **Futevôlei**, com sincronização em tempo real entre Host (P1) e Convidado (P2).
 
 ## 3. Entradas e Saídas
-- **Entradas:**
-  - Menu Etapa 1: novo card `🏐 FUTEVÔLEI` no `#menuModeStep`.
-  - Menu Etapa 2: escolha de `VOCÊ (P1)` e `RIVAL (BOT)` (ou Aleatório).
-  - Controles PC: `A/D` ou `←/→` (mover), `W/↑` (pular/cabecear), `Espaço/J/Z` (Levantada/Toque alto), `E/K/F/X` (Ataque/Cortada de pé).
-  - Controles Touch: Joystick esquerdo + `PULAR` (embaixo), `TOQUE` (em cima) e `ATAQUE` (ao lado).
+- **Entradas (Lobby Online):**
+  - **Criar Sala:** Modo (`Luta`, `Futebol` ou `Futevôlei`), Nome da sala, Visibilidade (`Pública` ou `Privada`), Senha opcional, Personagem do Host (P1). Gera código de 4 dígitos (ex: `4821`).
+  - **Entrar em Sala:** Clicar em uma sala pública da lista (ou digitar o código da sala privada), informar senha (se houver) e escolher Personagem do Convidado (P2).
+  - **Controles em jogo:** P1 envia inputs locais ao motor; P2 envia inputs (`mx`, `jump`, `act1`, `act2`) via rede para o Host, que simula a física e transmite o estado da partida para P2.
 - **Saídas:**
-  - Partida em `960x540` com quadra de areia, rede central física, contador de toques (`1/3`, `2/3`, `3/3`), placar até **7 pontos** (com diferença mínima de 2 pontos em 6x6), efeitos de areia e caixas HQ.
+  - Partida 1v1 sincronizada em tempo real (PC/Celular), limite estrito de 2 jogadores por sala (3ª pessoa recebe `"Sala cheia (2/2)"`).
 
-## 4. Regras de Negócio e Física
-1. **Divisão da Quadra:** Rede central em `x = 480` (`netH = 115px`). P1 joga à esquerda (`x < 462`), Bot à direita (`x > 498`).
-2. **Física da Bola:** Gravidade mais leve que o futebol para dar tempo de reação (`820 px/s²`), quique na fita superior da rede com som metálico/corda, e colisão com cabeça/tronco/pés.
-3. **Limite de 3 Toques:** Cada lado pode dar até 3 toques consecutivos. Ao passar a bola por cima da rede, o contador zera e passa a contar para o outro lado. 4º toque dá ponto ao adversário.
-4. **Ações do Jogador:**
-   - **Toque / Levantada:** levanta a bola para cima/frente com controle (ideal para o 1º ou 2º toque antes de atacar).
-   - **Ataque / Shark Attack:** chute forte para frente/baixo tentando matar o ponto na areia do rival (no ar vira **Bicicleta / Shark Attack** com giro!).
-   - **Cabeceio automático:** pular e encostar na bola com a cabeça rebate para o outro lado ou para cima conforme o movimento.
-5. **Fim de Partida:** Quem atingir **7 pontos** primeiro (com pelo menos 2 de vantagem) vence a partida.
+## 4. Regras de Negócio
+1. **Capacidade:** Máximo **2 jogadores** por sala (`host` = P1, `guest` = P2).
+2. **Privacidade:** Salas **Públicas** aparecem na lista do Lobby; salas **Privadas** só podem ser acessadas pelo código.
+3. **Senha:** Se a sala tiver senha, exige conferência antes de liberar entrada do P2.
+4. **Autoridade do Host:** O navegador do Host calcula física/colisões/placar e envia snapshots de estado (`20–30 Hz`) para o Convidado, evitando dessincronização.
 
 ## 5. Casos de Aceite
 | Caso | Entrada | Saída Esperada |
 | :--- | :--- | :--- |
-| F1 | Selecionar `🏐 FUTEVÔLEI` no menu, escolher P1 e Rival, clicar em Jogar | Inicia partida na arena de areia com saque e placar 0 x 0 |
-| F2 | Dar 1º toque (`Espaço`/botão) e depois 2º toque de Ataque (`E`/botão) | Bola sobe na levantada, zera ao cruzar a rede e vai forte no ataque com caixa HQ |
-| F3 | Dar 4 toques seguidos sem cruzar a rede | Ponto automático para o adversário com aviso `"4 TOQUES!"` |
-| F4 | Bola tocar a areia de um lado da quadra | Ponto para o lado oposto, partículas de areia e reinício no saque |
-| F5 | Um dos jogadores atingir 7 pontos (vantagem >= 2) | Tela de vitória/derrota com opção de jogar novamente ou trocar modo |
+| S1 | P1 cria sala pública sem senha no PC | Sala aparece na lista com código e status `1/2` |
+| S2 | P2 entra pelo celular (ou por código se privada) | Sala passa para `2/2`, P1 e P2 veem ambos os personagens e iniciam |
+| S3 | P3 tenta entrar na mesma sala | Acesso bloqueado com aviso `"Sala cheia (2/2)"` |
+| S4 | P2 tenta entrar em sala com senha errada | Acesso bloqueado com aviso `"Senha incorreta"` |
+| S5 | P2 aperta Pular/Chutar/Mover no celular | Boneco de P2 responde na tela de P1 e de P2 em tempo real |
 
 ## 6. Fora de Escopo
-- Futevôlei em duplas (2v2) ou multiplayer online em rede.
+- Modo História (CGR/Campo Grande) cooperativo online.
+- Salas com mais de 2 jogadores.

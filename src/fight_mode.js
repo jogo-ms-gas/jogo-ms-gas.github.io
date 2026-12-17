@@ -14,11 +14,17 @@ window.FightMode = {
   hitstop: 0,
   shake: 0,
   p1JumpHeld: false,
+  onlineRole: null,
+  remoteInput: { mx: 0, jump: false, act1: false, act2: false },
+  _remoteJumpHeld: false,
+  _lastRemoteTs: 0,
+  _finishCb: null,
+  _guestFinished: false,
 
   PUNCH_WORDS: ["POW!", "TAPA!", "TOMA!", "PLAC!", "AI MEU GÁS!", "SOCÃO!"],
   KICK_WORDS: ["BICUDA!", "VOADORA!", "CHUTÃO!", "NA LATA!", "KABUM!", "PÉ NA PORTA!"],
 
-  init(p1Key, p2Key, characters) {
+  init(p1Key, p2Key, characters, onlineRole = null) {
     this.sparks = [];
     this.dust = [];
     this.comics = [];
@@ -28,6 +34,12 @@ window.FightMode = {
     this.hitstop = 0;
     this.shake = 0;
     this.p1JumpHeld = false;
+    this.onlineRole = onlineRole;
+    this.remoteInput = { mx: 0, jump: false, act1: false, act2: false };
+    this._remoteJumpHeld = false;
+    this._lastRemoteTs = 0;
+    this._finishCb = null;
+    this._guestFinished = false;
 
     const allKeys = Object.keys(characters).filter((k) => k !== p1Key && k !== p2Key);
     this.crowd = [165, 290, 670, 795].map((x, idx) => ({
@@ -133,29 +145,44 @@ window.FightMode = {
   },
 
   update(dt, keys, joyVec, extraInput, onFinish) {
+    this._finishCb = onFinish;
     this.animTime += dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
 
     // Atualiza efeitos mesmo durante hitstop
     this.updateParticles(dt);
 
-    if (this.hitstop > 0) {
-      this.hitstop -= dt;
-      return;
-    }
-
-    if (this.winner) return;
-
-    // Input do Jogador 1 (Teclado + Touch + Buffer)
+    // Leitura de input local (serve para P1 ou Guest P2)
     let mx = 0;
     let wantsJump = false;
     if (keys["a"] || keys["arrowleft"]) mx -= 1;
     if (keys["d"] || keys["arrowright"]) mx += 1;
     if (keys["w"] || keys["arrowup"]) wantsJump = true;
-
     if (joyVec && joyVec.active) {
       if (Math.abs(joyVec.x) > 0.15) mx = joyVec.x;
       if (joyVec.y < -0.78) wantsJump = true;
+    }
+
+    if (this.onlineRole === "guest") {
+      const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
+      const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
+      const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
+      extraInput.jump = false; extraInput.act1 = false; extraInput.act2 = false;
+      if (act1) extraInput.act1Buf = 0;
+      if (act2) extraInput.act2Buf = 0;
+      if (jump) extraInput.jumpBuf = 0;
+      if (window.NetLobby) window.NetLobby.sendGuestInput({ mx, jump, act1, act2 });
+      return;
+    }
+
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      return;
+    }
+
+    if (this.winner) {
+      if (this.onlineRole === "host" && window.NetLobby) window.NetLobby.sendState(this.getNetState());
+      return;
     }
 
     if ((wantsJump && !this.p1JumpHeld) || extraInput.jump || extraInput.jumpBuf > 0) {
@@ -187,8 +214,19 @@ window.FightMode = {
       this.p1.vx = mx * 315;
     }
 
-    // IA do Bot (P2)
-    this.updateBot(dt);
+    // IA do Bot ou Input Remoto (P2)
+    if (this.onlineRole === "host") {
+      const r = this.remoteInput;
+      if (r.jump && !this._remoteJumpHeld) this.jump(this.p2);
+      this._remoteJumpHeld = Boolean(r.jump);
+      if (r.act1) { this.triggerAction(this.p2, "punch"); r.act1 = false; }
+      if (r.act2) { this.triggerAction(this.p2, "kick"); r.act2 = false; }
+      if (this.p2.hitStun <= 0 && this.p2.attackType !== "flykick") {
+        this.p2.vx = (r.mx || 0) * 315;
+      }
+    } else {
+      this.updateBot(dt);
+    }
 
     // Física e ataques
     this.updateFighter(this.p1, this.p2, dt);
@@ -202,6 +240,57 @@ window.FightMode = {
       if (this.winner === this.p1) window.soundFX.victory();
       else window.soundFX.gameOver();
       setTimeout(() => onFinish(this.winner === this.p1, this.p1.name, this.p2.name), 1500);
+    }
+
+    if (this.onlineRole === "host" && window.NetLobby) {
+      window.NetLobby.sendState(this.getNetState());
+    }
+  },
+
+  setRemoteInput(inp) {
+    if (!inp) return;
+    this.remoteInput.mx = inp.mx || 0;
+    this.remoteInput.jump = Boolean(inp.jump);
+    if (inp.ts && inp.ts !== this._lastRemoteTs) {
+      this._lastRemoteTs = inp.ts;
+      if (inp.act1) this.remoteInput.act1 = true;
+      if (inp.act2) this.remoteInput.act2 = true;
+    }
+  },
+
+  getNetState() {
+    const pack = (f) => ({
+      x: Math.round(f.x), y: Math.round(f.y), facing: f.facing, hp: f.hp,
+      at: f.attackType, atm: Number(f.attackTimer.toFixed(2)), ad: f.attackDuration,
+      hs: Number(f.hitStun.toFixed(2)), sx: Number(f.squashX.toFixed(2)), sy: Number(f.squashY.toFixed(2))
+    });
+    return {
+      p1: pack(this.p1),
+      p2: pack(this.p2),
+      w: this.winner ? (this.winner === this.p1 ? 1 : 2) : 0,
+      sh: Math.round(this.shake)
+    };
+  },
+
+  applyNetState(s) {
+    if (!s || !this.p1 || !this.p2) return;
+    const apply = (f, d) => {
+      if (!d) return;
+      f.x = d.x; f.y = d.y; f.facing = d.facing; f.hp = d.hp;
+      f.attackType = d.at || null; f.attackTimer = d.atm || 0; f.attackDuration = d.ad || 0.25;
+      f.hitStun = d.hs || 0; f.squashX = d.sx || 1; f.squashY = d.sy || 1;
+    };
+    apply(this.p1, s.p1);
+    apply(this.p2, s.p2);
+    if (s.sh && s.sh > this.shake) this.shake = s.sh;
+    if (s.w && !this._guestFinished) {
+      this._guestFinished = true;
+      this.winner = s.w === 1 ? this.p1 : this.p2;
+      if (this.winner === this.p2) window.soundFX.victory();
+      else window.soundFX.gameOver();
+      if (this._finishCb) {
+        setTimeout(() => this._finishCb(this.winner === this.p1, this.p1.name, this.p2.name), 1500);
+      }
     }
   },
 

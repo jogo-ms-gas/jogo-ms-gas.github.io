@@ -1,5 +1,9 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14)
+- **Salas Online 1v1 (`src/net_lobby.js`, `index.html`, `src/style.css`, `src/game.js`):** Lobby multiplayer via Firebase Realtime Database (`jogo-arcade-salas-default-rtdb.firebaseio.com`) com criação de sala (nome, código de 4 dígitos, pública/privada, senha opcional, limite estrito de 2 jogadores), listagem ao vivo de salas públicas e entrada por código.
+- **Multiplayer nos 3 Modos Arcade (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Sincronização em tempo real entre Host (P1) e Convidado (P2) para jogar PC ↔ Celular em **Luta 1v1**, **Futebol Cabeçudo** e **Futevôlei**.
+
 ## 2026-12-17 (v13.1)
 - **Correção de Saque e Hitbox no Futevôlei (`src/footvolley_mode.js`):** Ajustada altura da bola no saque (`groundY - 82`), saque garantido ao pressionar `TOQUE`/`ATAQUE` (ou para o Bot sacar por cima da rede) e ampliada a área vertical de alcance do toque/cortada (`p.y - 132` até `p.y + 18`).
 

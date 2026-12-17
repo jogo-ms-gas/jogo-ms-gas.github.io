@@ -198,6 +198,11 @@
               <strong>FUTEVÔLEI</strong>
               <small>Areia • 3 toques • Shark Attack</small>
             </button>
+            <button class="mode-card online-mode" id="openOnlineLobbyBtn" type="button">
+              <span class="mode-icon">🌐</span>
+              <strong>SALAS ONLINE (1v1 • PC ↔ CELULAR)</strong>
+              <small>Crie sala pública/privada com ou sem senha (máx. 2 pessoas)</small>
+            </button>
           </div>
 
           <!-- ETAPA 2: Escolha de Personagem(ns) -->
@@ -332,6 +337,86 @@
           </div>
         </div>
       </div>
+
+      <!-- Lobby de Salas Online (1v1) -->
+      <div class="overlay hidden" id="onlineOverlay">
+        <div class="overlay-card online-card">
+          <div class="char-step-top">
+            <button class="back-mode-btn" id="closeOnlineBtn" type="button">← VOLTAR AO MENU</button>
+            <span class="selected-mode-pill">🌐 SALAS ONLINE 1v1 (MÁX. 2)</span>
+          </div>
+
+          <div class="online-tabs" id="onlineTabs">
+            <button class="online-tab active" data-tab="join" type="button">ENTRAR EM SALA</button>
+            <button class="online-tab" data-tab="create" type="button">+ CRIAR SALA</button>
+          </div>
+
+          <div class="online-char-row">
+            <label for="onlineCharSelect">Seu Personagem:</label>
+            <select id="onlineCharSelect" class="dispatch-select"></select>
+          </div>
+
+          <!-- Aba Entrar -->
+          <div class="online-pane" id="onlineJoinPane">
+            <div class="online-code-bar">
+              <input id="joinCodeInput" type="text" maxlength="6" placeholder="Código (ex: 4821)">
+              <input id="joinPassInput" type="password" maxlength="20" placeholder="Senha (se tiver)">
+              <button class="primary-btn" id="joinByCodeBtn" type="button">ENTRAR</button>
+            </div>
+            <div class="online-list-head">
+              <span>Salas Públicas Abertas:</span>
+              <button class="back-mode-btn" id="refreshRoomsBtn" type="button">🔄 Atualizar</button>
+            </div>
+            <div class="online-rooms-list" id="onlineRoomsList">
+              <div class="online-empty">Carregando salas...</div>
+            </div>
+          </div>
+
+          <!-- Aba Criar -->
+          <div class="online-pane hidden" id="onlineCreatePane">
+            <div class="online-form">
+              <input id="createRoomName" type="text" maxlength="24" placeholder="Nome da sala (ex: Arena do Fernando)">
+              <select id="createRoomMode" class="dispatch-select">
+                <option value="FIGHT">🥊 Luta 1v1</option>
+                <option value="SOCCER">⚽ Futebol Cabeçudo</option>
+                <option value="FOOTVOLLEY">🏐 Futevôlei</option>
+              </select>
+              <select id="createRoomVis" class="dispatch-select">
+                <option value="public">🌐 Sala Pública (aparece na lista)</option>
+                <option value="private">🔒 Sala Privada (só entra por código)</option>
+              </select>
+              <input id="createRoomPass" type="password" maxlength="20" placeholder="Senha opcional (vazio = sem senha)">
+              <button class="primary-btn play-go-btn" id="createRoomBtn" type="button">▶ CRIAR SALA</button>
+            </div>
+          </div>
+
+          <!-- Sala de Espera (Host ou Guest conectado) -->
+          <div class="online-pane hidden" id="onlineWaitPane">
+            <div class="wait-code-box">
+              <span id="waitRoomName">SALA</span>
+              <strong id="waitRoomCode">CÓDIGO: 0000</strong>
+              <small id="waitRoomMeta">Modo • Pública • 1/2</small>
+            </div>
+            <div class="vs-matchup">
+              <div class="vs-fighter active">
+                <img id="waitP1Img" src="assets/andre_sprite.png" alt="P1">
+                <div><small>HOST (P1)</small><span id="waitP1Name">...</span></div>
+              </div>
+              <div class="vs-badge">VS</div>
+              <div class="vs-fighter opp active">
+                <img id="waitP2Img" src="assets/valdir_sprite.png" alt="P2">
+                <div><small>CONVIDADO (P2)</small><span id="waitP2Name">Aguardando...</span></div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="primary-btn play-go-btn hidden" id="startOnlineMatchBtn" type="button">▶ INICIAR PARTIDA!</button>
+              <button class="secondary-btn" id="leaveRoomBtn" type="button">SAIR DA SALA</button>
+            </div>
+          </div>
+
+          <div class="dispatch-error" id="onlineError"></div>
+        </div>
+      </div>
     </main>
 
     <footer class="footer-bar">
@@ -349,6 +434,7 @@
   <script src="src/fight_mode.js"></script>
   <script src="src/soccer_mode.js"></script>
   <script src="src/footvolley_mode.js"></script>
+  <script src="src/net_lobby.js"></script>
   <script src="src/game.js"></script>
 </body>
 </html>

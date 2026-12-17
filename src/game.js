@@ -741,35 +741,286 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function startArcadeMode(mode) {
+  function startArcadeMode(mode, onlineRoom = null) {
     storyMode = false;
     hidePhone();
     closeGaugeMinigame();
     window.soundFX.stopChaseMusic();
-    const botKey = resolveBotKey();
+
+    const p1Key = onlineRoom ? onlineRoom.host.key : selectedCharKey;
+    const p2Key = onlineRoom ? onlineRoom.guest.key : resolveBotKey();
+    const netRole = onlineRoom ? window.NetLobby.role : null;
 
     if (mode === "FIGHT") {
-      window.FightMode.init(selectedCharKey, botKey, CHARACTERS);
+      window.FightMode.init(p1Key, p2Key, CHARACTERS, netRole);
       gameState = STATE.FIGHT;
-      stageTitleEl.textContent = `🥊 LUTA 1v1: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
-      zoneBadgeEl.textContent = "ARENA LUTA";
+      stageTitleEl.textContent = `🥊 LUTA 1v1: ${CHARACTERS[p1Key]?.name || "P1"} vs ${CHARACTERS[p2Key]?.name || "P2"}`;
+      zoneBadgeEl.textContent = netRole ? "ONLINE LUTA" : "ARENA LUTA";
       statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Soco • E Chute!";
-    } else if (gameState === STATE.SOCCER || mode === "SOCCER") {
-      window.SoccerMode.init(selectedCharKey, botKey, CHARACTERS);
+    } else if (mode === "SOCCER") {
+      window.SoccerMode.init(p1Key, p2Key, CHARACTERS, netRole);
       gameState = STATE.SOCCER;
-      stageTitleEl.textContent = `⚽ FUTEBOL CABEÇUDO: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
-      zoneBadgeEl.textContent = "CAMPINHO MS GÁS";
+      stageTitleEl.textContent = `⚽ FUTEBOL CABEÇUDO: ${CHARACTERS[p1Key]?.name || "P1"} vs ${CHARACTERS[p2Key]?.name || "P2"}`;
+      zoneBadgeEl.textContent = netRole ? "ONLINE FUTEBOL" : "CAMPINHO MS GÁS";
       statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Chutar • E Chute Alto!";
     } else {
-      window.FootvolleyMode.init(selectedCharKey, botKey, CHARACTERS);
+      window.FootvolleyMode.init(p1Key, p2Key, CHARACTERS, netRole);
       gameState = STATE.FOOTVOLLEY;
-      stageTitleEl.textContent = `🏐 FUTEVÔLEI: ${CHARACTERS[selectedCharKey].name} vs ${CHARACTERS[botKey].name}`;
-      zoneBadgeEl.textContent = "QUADRA DE AREIA";
+      stageTitleEl.textContent = `🏐 FUTEVÔLEI: ${CHARACTERS[p1Key]?.name || "P1"} vs ${CHARACTERS[p2Key]?.name || "P2"}`;
+      zoneBadgeEl.textContent = netRole ? "ONLINE FUTEVÔLEI" : "QUADRA DE AREIA";
       statusHintEl.textContent = "A/D Mover • W Pular • ESPAÇO Levantada • E Ataque/Bicicleta!";
     }
     overlay.classList.add("hidden");
+    const onlineOv = document.getElementById("onlineOverlay");
+    if (onlineOv) onlineOv.classList.add("hidden");
     updateTouchVisibility();
   }
+
+  // ===== LOBBY DE SALAS ONLINE (1v1) =====
+  (() => {
+    const onlineOverlay = document.getElementById("onlineOverlay");
+    const openOnlineLobbyBtn = document.getElementById("openOnlineLobbyBtn");
+    const closeOnlineBtn = document.getElementById("closeOnlineBtn");
+    const onlineTabs = document.querySelectorAll(".online-tab");
+    const onlineCharSelect = document.getElementById("onlineCharSelect");
+    const onlineJoinPane = document.getElementById("onlineJoinPane");
+    const onlineCreatePane = document.getElementById("onlineCreatePane");
+    const onlineWaitPane = document.getElementById("onlineWaitPane");
+    const joinCodeInput = document.getElementById("joinCodeInput");
+    const joinPassInput = document.getElementById("joinPassInput");
+    const joinByCodeBtn = document.getElementById("joinByCodeBtn");
+    const refreshRoomsBtn = document.getElementById("refreshRoomsBtn");
+    const onlineRoomsList = document.getElementById("onlineRoomsList");
+    const createRoomName = document.getElementById("createRoomName");
+    const createRoomMode = document.getElementById("createRoomMode");
+    const createRoomVis = document.getElementById("createRoomVis");
+    const createRoomPass = document.getElementById("createRoomPass");
+    const createRoomBtn = document.getElementById("createRoomBtn");
+    const waitRoomName = document.getElementById("waitRoomName");
+    const waitRoomCode = document.getElementById("waitRoomCode");
+    const waitRoomMeta = document.getElementById("waitRoomMeta");
+    const waitP1Img = document.getElementById("waitP1Img");
+    const waitP1Name = document.getElementById("waitP1Name");
+    const waitP2Img = document.getElementById("waitP2Img");
+    const waitP2Name = document.getElementById("waitP2Name");
+    const startOnlineMatchBtn = document.getElementById("startOnlineMatchBtn");
+    const leaveRoomBtn = document.getElementById("leaveRoomBtn");
+    const onlineError = document.getElementById("onlineError");
+
+    if (!onlineOverlay || !window.NetLobby) return;
+
+    Object.entries(CHARACTERS).forEach(([k, ch]) => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = ch.name;
+      onlineCharSelect.appendChild(opt);
+    });
+    onlineCharSelect.value = selectedCharKey;
+
+    const MODE_NAMES = { FIGHT: "🥊 Luta 1v1", SOCCER: "⚽ Futebol", FOOTVOLLEY: "🏐 Futevôlei" };
+    let pollTimer = null;
+
+    function showTab(tab) {
+      onlineError.textContent = "";
+      onlineTabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+      onlineJoinPane.classList.toggle("hidden", tab !== "join");
+      onlineCreatePane.classList.toggle("hidden", tab !== "create");
+      onlineWaitPane.classList.add("hidden");
+      document.getElementById("onlineTabs").classList.remove("hidden");
+      document.querySelector(".online-char-row").classList.remove("hidden");
+    }
+
+    function renderWaitRoom(room) {
+      if (!room) {
+        onlineError.textContent = "A sala foi encerrada pelo criador.";
+        showTab("join");
+        loadRooms();
+        return;
+      }
+      onlineError.textContent = "";
+      onlineJoinPane.classList.add("hidden");
+      onlineCreatePane.classList.add("hidden");
+      onlineWaitPane.classList.remove("hidden");
+      document.getElementById("onlineTabs").classList.add("hidden");
+      document.querySelector(".online-char-row").classList.add("hidden");
+
+      waitRoomName.textContent = room.name;
+      waitRoomCode.textContent = `CÓDIGO: ${room.code}`;
+      const visText = room.isPublic ? "🌐 Pública" : "🔒 Privada";
+      const passText = room.hasPassword ? " • 🔑 Com senha" : " • Sem senha";
+      const count = room.guest ? "2/2" : "1/2";
+      waitRoomMeta.textContent = `${MODE_NAMES[room.mode] || room.mode} • ${visText}${passText} • ${count}`;
+
+      const p1 = CHARACTERS[room.host.key];
+      waitP1Img.src = p1 ? p1.src : "assets/andre_sprite.png";
+      waitP1Name.textContent = room.host.name;
+
+      if (room.guest) {
+        const p2 = CHARACTERS[room.guest.key];
+        waitP2Img.src = p2 ? p2.src : "assets/valdir_sprite.png";
+        waitP2Name.textContent = room.guest.name;
+      } else {
+        waitP2Img.src = "assets/valdir_sprite.png";
+        waitP2Name.textContent = "Aguardando jogador...";
+      }
+
+      const canStart = window.NetLobby.role === "host" && Boolean(room.guest);
+      startOnlineMatchBtn.classList.toggle("hidden", !canStart);
+    }
+
+    async function loadRooms() {
+      try {
+        const rooms = await window.NetLobby.listPublicRooms();
+        onlineRoomsList.innerHTML = "";
+        if (!rooms.length) {
+          onlineRoomsList.innerHTML = '<div class="online-empty">Nenhuma sala pública aberta agora. Crie uma!</div>';
+          return;
+        }
+        rooms.forEach((r) => {
+          const row = document.createElement("div");
+          row.className = "room-row";
+          const full = Boolean(r.guest);
+          const lock = r.hasPassword ? "🔒 " : "";
+          row.innerHTML = `
+            <div>
+              <strong>${lock}${r.name} (#${r.code})</strong>
+              <small>${MODE_NAMES[r.mode] || r.mode} • Host: ${r.host?.name || "?"} • ${full ? "2/2 CHEIA" : "1/2 ABERTA"}</small>
+            </div>
+            <button class="primary-btn" type="button" ${full ? "disabled" : ""}>${full ? "CHEIA" : "ENTRAR"}</button>
+          `;
+          row.querySelector("button").addEventListener("click", async () => {
+            let pass = "";
+            if (r.hasPassword) {
+              pass = window.prompt(`Digite a senha da sala "${r.name}":`) || "";
+            }
+            try {
+              const key = onlineCharSelect.value;
+              const joined = await window.NetLobby.joinRoom({
+                code: r.code,
+                password: pass,
+                guestKey: key,
+                guestName: CHARACTERS[key].name
+              });
+              renderWaitRoom(joined);
+            } catch (err) {
+              onlineError.textContent = err.message;
+            }
+          });
+          onlineRoomsList.appendChild(row);
+        });
+      } catch (_) {
+        onlineRoomsList.innerHTML = '<div class="online-empty">Erro ao buscar salas. Tente atualizar.</div>';
+      }
+    }
+
+    window.NetLobby.onRoomUpdate = (room) => {
+      if (!room) {
+        if (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY) {
+          gameState = STATE.MENU;
+          showOverlay("SALA ENCERRADA", "O criador da sala saiu da partida.", "VOLTAR AO MENU", true);
+        } else {
+          renderWaitRoom(null);
+        }
+        return;
+      }
+      if (room.status === "playing" && room.guest && gameState === STATE.MENU) {
+        startOnlineMatchBtn.disabled = false;
+        startArcadeMode(room.mode, room);
+        return;
+      }
+      if (!onlineOverlay.classList.contains("hidden")) {
+        renderWaitRoom(room);
+      }
+    };
+
+    window.NetLobby.onInputPacket = (inp) => {
+      if (gameState === STATE.FIGHT) window.FightMode.setRemoteInput(inp);
+      else if (gameState === STATE.SOCCER) window.SoccerMode.setRemoteInput(inp);
+      else if (gameState === STATE.FOOTVOLLEY) window.FootvolleyMode.setRemoteInput(inp);
+    };
+
+    window.NetLobby.onStatePacket = (st) => {
+      if (gameState === STATE.FIGHT) window.FightMode.applyNetState(st);
+      else if (gameState === STATE.SOCCER) window.SoccerMode.applyNetState(st);
+      else if (gameState === STATE.FOOTVOLLEY) window.FootvolleyMode.applyNetState(st);
+    };
+
+    openOnlineLobbyBtn.addEventListener("click", () => {
+      window.soundFX.ensureContext();
+      onlineCharSelect.value = selectedCharKey;
+      overlay.classList.add("hidden");
+      onlineOverlay.classList.remove("hidden");
+      showTab("join");
+      loadRooms();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (!onlineOverlay.classList.contains("hidden") && !onlineJoinPane.classList.contains("hidden")) {
+          loadRooms();
+        }
+      }, 4000);
+    });
+
+    closeOnlineBtn.addEventListener("click", async () => {
+      if (pollTimer) clearInterval(pollTimer);
+      await window.NetLobby.leaveRoom();
+      onlineOverlay.classList.add("hidden");
+      overlay.classList.remove("hidden");
+    });
+
+    onlineTabs.forEach((t) => {
+      t.addEventListener("click", () => {
+        showTab(t.dataset.tab);
+        if (t.dataset.tab === "join") loadRooms();
+      });
+    });
+
+    refreshRoomsBtn.addEventListener("click", loadRooms);
+
+    createRoomBtn.addEventListener("click", async () => {
+      onlineError.textContent = "";
+      try {
+        const key = onlineCharSelect.value;
+        const room = await window.NetLobby.createRoom({
+          name: createRoomName.value,
+          mode: createRoomMode.value,
+          isPublic: createRoomVis.value === "public",
+          password: createRoomPass.value,
+          hostKey: key,
+          hostName: CHARACTERS[key].name
+        });
+        renderWaitRoom(room);
+      } catch (err) {
+        onlineError.textContent = err.message;
+      }
+    });
+
+    joinByCodeBtn.addEventListener("click", async () => {
+      onlineError.textContent = "";
+      try {
+        const key = onlineCharSelect.value;
+        const room = await window.NetLobby.joinRoom({
+          code: joinCodeInput.value,
+          password: joinPassInput.value,
+          guestKey: key,
+          guestName: CHARACTERS[key].name
+        });
+        renderWaitRoom(room);
+      } catch (err) {
+        onlineError.textContent = err.message;
+      }
+    });
+
+    startOnlineMatchBtn.addEventListener("click", async () => {
+      startOnlineMatchBtn.disabled = true;
+      await window.NetLobby.startMatch();
+    });
+
+    leaveRoomBtn.addEventListener("click", async () => {
+      await window.NetLobby.leaveRoom();
+      showTab("join");
+      loadRooms();
+    });
+  })();
 
   function startQuickMode() {
     storyMode = false;
@@ -915,6 +1166,9 @@
     overlayDesc.textContent = desc;
     overlayBtn.textContent = btnText;
     if (showChars) {
+      if (window.NetLobby && window.NetLobby.roomCode) {
+        window.NetLobby.leaveRoom();
+      }
       openModeStep();
     } else {
       menuModeStep.classList.add("hidden");

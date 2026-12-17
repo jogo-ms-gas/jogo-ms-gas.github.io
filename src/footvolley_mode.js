@@ -22,17 +22,30 @@ window.FootvolleyMode = {
   trail: [],
   comics: [],
   fans: [],
+  onlineRole: null,
+  remoteInput: { mx: 0, jump: false, act1: false, act2: false },
+  _remoteJumpHeld: false,
+  _lastRemoteTs: 0,
+  _finishCb: null,
+  _guestFinished: false,
 
   TOUCH_WORDS: ["LEVANTADA!", "CAPRICHA!", "DOMINOU!", "NA MEDIDA!"],
   ATTACK_WORDS: ["SHARK ATTACK!", "BICICLETA!", "CORTADA!", "TOMA AREIA!"],
 
-  init(p1Key, p2Key, characters) {
+  init(p1Key, p2Key, characters, onlineRole = null) {
     this.finished = false;
     this.animTime = 0;
     this.shake = 0;
     this.p1JumpHeld = false;
     this.pointBannerTimer = 0;
     this.pointBannerText = "";
+    this.onlineRole = onlineRole;
+    this.remoteInput = { mx: 0, jump: false, act1: false, act2: false };
+    this._remoteJumpHeld = false;
+    this._lastRemoteTs = 0;
+    this._finishCb = null;
+    this._guestFinished = false;
+    this._finishSent = false;
     this.sand = [];
     this.trail = [];
     this.comics = [];
@@ -250,29 +263,43 @@ window.FootvolleyMode = {
       if (f.cheer > 0) f.cheer = Math.max(0, f.cheer - dt);
     });
 
-    if (this.finished) {
-      if (!this._finishSent) {
-        this._finishSent = true;
-        setTimeout(() => onFinish(this.p1.score > this.p2.score, this.p1, this.p2), 1300);
-      }
-      return;
-    }
-
-    if (this.pointBannerTimer > 0) {
-      this.pointBannerTimer -= dt;
-      return;
-    }
-
-    // Input do Jogador 1
+    // Input local
     let mx = 0;
     let wantsJump = false;
     if (keys["a"] || keys["arrowleft"]) mx -= 1;
     if (keys["d"] || keys["arrowright"]) mx += 1;
     if (keys["w"] || keys["arrowup"]) wantsJump = true;
-
     if (joyVec && joyVec.active) {
       if (Math.abs(joyVec.x) > 0.15) mx = joyVec.x;
       if (joyVec.y < -0.78) wantsJump = true;
+    }
+
+    if (this.onlineRole === "guest") {
+      this._finishCb = onFinish;
+      const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
+      const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
+      const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
+      extraInput.jump = false; extraInput.act1 = false; extraInput.act2 = false;
+      if (act1) extraInput.act1Buf = 0;
+      if (act2) extraInput.act2Buf = 0;
+      if (jump) extraInput.jumpBuf = 0;
+      if (window.NetLobby) window.NetLobby.sendGuestInput({ mx, jump, act1, act2 });
+      return;
+    }
+
+    if (this.finished) {
+      if (!this._finishSent) {
+        this._finishSent = true;
+        setTimeout(() => onFinish(this.p1.score > this.p2.score, this.p1, this.p2), 1300);
+      }
+      if (this.onlineRole === "host" && window.NetLobby) window.NetLobby.sendState(this.getNetState());
+      return;
+    }
+
+    if (this.pointBannerTimer > 0) {
+      this.pointBannerTimer -= dt;
+      if (this.onlineRole === "host" && window.NetLobby) window.NetLobby.sendState(this.getNetState());
+      return;
     }
 
     if ((wantsJump && !this.p1JumpHeld) || extraInput.jump || extraInput.jumpBuf > 0) {
@@ -303,12 +330,84 @@ window.FootvolleyMode = {
     this.p1.vx = mx * 320;
     if (Math.abs(mx) > 0.15) this.p1.facing = mx > 0 ? 1 : -1;
 
-    // IA do Bot (P2)
-    this.updateBot(dt);
+    // IA do Bot ou Input Remoto (P2)
+    if (this.onlineRole === "host") {
+      const r = this.remoteInput;
+      if (r.jump && !this._remoteJumpHeld) this.jump(this.p2);
+      this._remoteJumpHeld = Boolean(r.jump);
+      if (r.act1) { this.hitBall(this.p2, "touch"); r.act1 = false; }
+      if (r.act2) { this.hitBall(this.p2, "attack"); r.act2 = false; }
+      this.p2.vx = (r.mx || 0) * 320;
+      if (Math.abs(this.p2.vx) > 20) this.p2.facing = this.p2.vx > 0 ? 1 : -1;
+    } else {
+      this.updateBot(dt);
+    }
 
     this.updatePlayer(this.p1, 56, this.netX - 28, dt);
     this.updatePlayer(this.p2, this.netX + 28, 904, dt);
     this.updateBall(dt);
+
+    if (this.onlineRole === "host" && window.NetLobby) {
+      window.NetLobby.sendState(this.getNetState());
+    }
+  },
+
+  setRemoteInput(inp) {
+    if (!inp) return;
+    this.remoteInput.mx = inp.mx || 0;
+    this.remoteInput.jump = Boolean(inp.jump);
+    if (inp.ts && inp.ts !== this._lastRemoteTs) {
+      this._lastRemoteTs = inp.ts;
+      if (inp.act1) this.remoteInput.act1 = true;
+      if (inp.act2) this.remoteInput.act2 = true;
+    }
+  },
+
+  getNetState() {
+    const packP = (p) => ({
+      x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), f: p.facing,
+      sc: p.score, kt: Number(p.kickTimer.toFixed(2)), kty: p.kickType,
+      sx: Number(p.squashX.toFixed(2)), sy: Number(p.squashY.toFixed(2)), sp: Number(p.spin.toFixed(2))
+    });
+    return {
+      p1: packP(this.p1),
+      p2: packP(this.p2),
+      b: { x: Math.round(this.ball.x), y: Math.round(this.ball.y), rot: Number(this.ball.rot.toFixed(2)), fi: Number(this.ball.fire.toFixed(2)), ws: this.ball.waitingServe ? 1 : 0 },
+      ts: this.touchSide, tc: this.touches, ss: this.serveSide,
+      pb: this.pointBannerTimer > 0 ? this.pointBannerText : "",
+      fin: this.finished ? 1 : 0
+    };
+  },
+
+  applyNetState(s) {
+    if (!s || !this.p1 || !this.p2 || !this.ball) return;
+    const ap = (p, d) => {
+      if (!d) return;
+      p.x = d.x; p.y = d.y; p.vx = d.vx || 0; p.facing = d.f; p.score = d.sc;
+      p.kickTimer = d.kt || 0; p.kickType = d.kty || "touch";
+      p.squashX = d.sx || 1; p.squashY = d.sy || 1; p.spin = d.sp || 0;
+    };
+    ap(this.p1, s.p1);
+    ap(this.p2, s.p2);
+    if (s.b) {
+      this.ball.x = s.b.x; this.ball.y = s.b.y; this.ball.rot = s.b.rot || 0;
+      this.ball.waitingServe = Boolean(s.b.ws);
+      if (s.b.fi > 0.1) this.trail.push({ x: this.ball.x, y: this.ball.y, r: this.ball.r * 0.85, life: 0.2 });
+    }
+    this.touchSide = s.ts || "p1";
+    this.touches = s.tc || 0;
+    this.serveSide = s.ss || "p1";
+    this.pointBannerText = s.pb || "";
+    this.pointBannerTimer = s.pb ? 0.5 : 0;
+    if (s.fin && !this._guestFinished) {
+      this._guestFinished = true;
+      this.finished = true;
+      if (this.p2.score > this.p1.score) window.soundFX.victory();
+      else window.soundFX.gameOver();
+      if (this._finishCb) {
+        setTimeout(() => this._finishCb(this.p1.score > this.p2.score, this.p1, this.p2), 1300);
+      }
+    }
   },
 
   updateBot(dt) {
