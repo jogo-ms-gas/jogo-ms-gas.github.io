@@ -164,10 +164,6 @@ window.FightMode = {
     }
 
     if (this.onlineRole === "guest") {
-      [this.p1, this.p2].forEach((f) => {
-        if (typeof f._tx === "number") f.x += (f._tx - f.x) * Math.min(1, dt * 44);
-        if (typeof f._ty === "number") f.y += (f._ty - f.y) * Math.min(1, dt * 44);
-      });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
       const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
@@ -175,6 +171,29 @@ window.FightMode = {
       if (act1) extraInput.act1Buf = 0;
       if (act2) extraInput.act2Buf = 0;
       if (jump) extraInput.jumpBuf = 0;
+
+      // Predição local imediata de P2 (0ms de delay no próprio boneco!)
+      if (this.p2.hitStun <= 0 && this.p2.attackType !== "flykick") {
+        this.p2.vx = mx * 315;
+      }
+      if (jump && !this._guestJumpHeld) this.jump(this.p2);
+      this._guestJumpHeld = jump;
+      if (act1) this.triggerAction(this.p2, "punch");
+      if (act2) this.triggerAction(this.p2, "kick");
+
+      // Física local de P2 + suavização de P1
+      this.p2.vy += 1550 * dt;
+      this.p2.x = Math.max(58, Math.min(902, this.p2.x + this.p2.vx * dt));
+      this.p2.y += this.p2.vy * dt;
+      if (this.p2.y >= this.groundY) { this.p2.y = this.groundY; this.p2.vy = 0; }
+      if (this.p2.cooldown > 0) this.p2.cooldown -= dt;
+      if (this.p2.attackTimer > 0) {
+        this.p2.attackTimer -= dt;
+        if (this.p2.attackTimer <= 0) this.p2.attackType = null;
+      }
+      if (typeof this.p1._tx === "number") this.p1.x += (this.p1._tx - this.p1.x) * Math.min(1, dt * 36);
+      if (typeof this.p1._ty === "number") this.p1.y += (this.p1._ty - this.p1.y) * Math.min(1, dt * 36);
+
       if (window.NetLobby) window.NetLobby.sendGuestInput({ mx, jump, act1, act2 });
       return;
     }
@@ -278,15 +297,27 @@ window.FightMode = {
 
   applyNetState(s) {
     if (!s || !this.p1 || !this.p2) return;
-    const apply = (f, d) => {
+    const apply = (f, d, isLocalGuest) => {
       if (!d) return;
       if (typeof f._tx !== "number") { f.x = d.x; f.y = d.y; }
       f._tx = d.x; f._ty = d.y; f.facing = d.facing; f.hp = d.hp;
-      f.attackType = d.at || null; f.attackTimer = d.atm || 0; f.attackDuration = d.ad || 0.25;
-      f.hitStun = d.hs || 0; f.squashX = d.sx || 1; f.squashY = d.sy || 1;
+      if (isLocalGuest) {
+        const err = Math.hypot(d.x - f.x, d.y - f.y);
+        if (err > 55) {
+          f.x += (d.x - f.x) * 0.55;
+          f.y += (d.y - f.y) * 0.55;
+        } else if (err > 6) {
+          f.x += (d.x - f.x) * 0.16;
+          f.y += (d.y - f.y) * 0.16;
+        }
+        f.hitStun = d.hs || 0;
+      } else {
+        f.attackType = d.at || null; f.attackTimer = d.atm || 0; f.attackDuration = d.ad || 0.25;
+        f.hitStun = d.hs || 0; f.squashX = d.sx || 1; f.squashY = d.sy || 1;
+      }
     };
-    apply(this.p1, s.p1);
-    apply(this.p2, s.p2);
+    apply(this.p1, s.p1, false);
+    apply(this.p2, s.p2, true);
     if (s.sh && s.sh > this.shake) this.shake = s.sh;
     if (s.w && !this._guestFinished) {
       this._guestFinished = true;

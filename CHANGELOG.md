@@ -1,5 +1,11 @@
 # CHANGELOG — Jogo_MS_Gas
 
+## 2026-12-17 (v14.6)
+- **Predição Local (0 ms no próprio boneco) + Dead Reckoning (`src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`, `src/net_lobby.js`, `src/game.js`):**
+  - O convidado (P2) agora movimenta, pula e anima golpes localmente em 0 ms com reconciliação suave ao receber o estado do Host.
+  - Bola no Futebol e no Futevôlei transmite `vx`/`vy` e avança localmente entre pacotes, eliminando congelamentos em conexões de maior ping.
+  - Retry automático do WebRTC P2P (`2.5s`, até 4x) com servidores STUN e indicador no HUD (`🟢 P2P DIRETO` vs `🟡 NUVEM`).
+
 ## 2026-12-17 (v14.5)
 - **Redução de Delay pela Metade (`src/net_lobby.js`, `src/fight_mode.js`, `src/soccer_mode.js`, `src/footvolley_mode.js`):** Taxa de envio de estado aumentada para ~45 Hz (`22 ms`), envio de input do convidado reduzido para `12 ms` ao trocar comando, e convergência de interpolação elevada de `24–26` para `44–46` nos 3 modos.
 

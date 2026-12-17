@@ -213,10 +213,6 @@ window.SoccerMode = {
 
     if (this.onlineRole === "guest") {
       this._finishCb = onFinish;
-      [this.p1, this.p2, this.ball].forEach((o) => {
-        if (o && typeof o._tx === "number") o.x += (o._tx - o.x) * Math.min(1, dt * 46);
-        if (o && typeof o._ty === "number") o.y += (o._ty - o.y) * Math.min(1, dt * 46);
-      });
       const act1 = Boolean(keys[" "] || keys["j"] || keys["z"] || extraInput.act1 || extraInput.act1Buf > 0);
       const act2 = Boolean(keys["e"] || keys["k"] || keys["f"] || keys["x"] || extraInput.act2 || extraInput.act2Buf > 0);
       const jump = Boolean(wantsJump || extraInput.jump || extraInput.jumpBuf > 0);
@@ -224,6 +220,32 @@ window.SoccerMode = {
       if (act1) extraInput.act1Buf = 0;
       if (act2) extraInput.act2Buf = 0;
       if (jump) extraInput.jumpBuf = 0;
+
+      // Predição local de P2 (0ms de delay!) + Dead Reckoning da bola
+      this.p2.vx = mx * 320;
+      if (Math.abs(mx) > 0.15) this.p2.facing = mx > 0 ? 1 : -1;
+      if (jump && !this._guestJumpHeld) this.jump(this.p2);
+      this._guestJumpHeld = jump;
+      if (act1 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickHigh = false; }
+      if (act2 && this.p2.kickTimer <= 0) { this.p2.kickDur = 0.28; this.p2.kickTimer = 0.28; this.p2.kickHigh = true; }
+      this.updatePlayer(this.p2, dt);
+
+      if (typeof this.p1._tx === "number") this.p1.x += (this.p1._tx - this.p1.x) * Math.min(1, dt * 36);
+      if (typeof this.p1._ty === "number") this.p1.y += (this.p1._ty - this.p1.y) * Math.min(1, dt * 36);
+      if (this.ball && !this.goalBannerTimer) {
+        this.ball.vy += 1080 * dt;
+        this.ball.x += (this.ball.vx || 0) * dt;
+        this.ball.y += (this.ball.vy || 0) * dt;
+        if (this.ball.y + this.ball.r >= this.groundY) {
+          this.ball.y = this.groundY - this.ball.r;
+          this.ball.vy = -Math.abs(this.ball.vy) * 0.78;
+        }
+        if (typeof this.ball._tx === "number") {
+          this.ball.x += (this.ball._tx - this.ball.x) * Math.min(1, dt * 28);
+          this.ball.y += (this.ball._ty - this.ball.y) * Math.min(1, dt * 28);
+        }
+      }
+
       if (window.NetLobby) window.NetLobby.sendGuestInput({ mx, jump, act1, act2 });
       return;
     }
@@ -321,7 +343,11 @@ window.SoccerMode = {
     return {
       p1: packP(this.p1),
       p2: packP(this.p2),
-      b: { x: Math.round(this.ball.x), y: Math.round(this.ball.y), rot: Number(this.ball.rot.toFixed(2)), fi: Number(this.ball.fire.toFixed(2)) },
+      b: {
+        x: Math.round(this.ball.x), y: Math.round(this.ball.y),
+        vx: Math.round(this.ball.vx), vy: Math.round(this.ball.vy),
+        rot: Number(this.ball.rot.toFixed(2)), fi: Number(this.ball.fire.toFixed(2))
+      },
       tl: Math.ceil(this.timeLeft),
       gb: this.goalBannerTimer > 0 ? this.goalBannerText : "",
       fin: this.finished ? 1 : 0
@@ -330,20 +356,29 @@ window.SoccerMode = {
 
   applyNetState(s) {
     if (!s || !this.p1 || !this.p2 || !this.ball) return;
-    const ap = (p, d) => {
+    const ap = (p, d, isLocalGuest) => {
       if (!d) return;
       if (typeof p._tx !== "number") { p.x = d.x; p.y = d.y; }
-      p._tx = d.x; p._ty = d.y; p.vx = d.vx || 0; p.facing = d.f; p.score = d.sc;
-      p.kickTimer = d.kt || 0; p.kickHigh = Boolean(d.kh);
-      p.squashX = d.sx || 1; p.squashY = d.sy || 1;
+      p._tx = d.x; p._ty = d.y; p.score = d.sc;
+      if (isLocalGuest) {
+        const err = Math.hypot(d.x - p.x, d.y - p.y);
+        if (err > 55) { p.x += (d.x - p.x) * 0.55; p.y += (d.y - p.y) * 0.55; }
+        else if (err > 6) { p.x += (d.x - p.x) * 0.16; p.y += (d.y - p.y) * 0.16; }
+      } else {
+        p.vx = d.vx || 0; p.facing = d.f;
+        p.kickTimer = d.kt || 0; p.kickHigh = Boolean(d.kh);
+        p.squashX = d.sx || 1; p.squashY = d.sy || 1;
+      }
     };
-    ap(this.p1, s.p1);
-    ap(this.p2, s.p2);
+    ap(this.p1, s.p1, false);
+    ap(this.p2, s.p2, true);
     if (s.b) {
-      if (typeof this.ball._tx !== "number" || Math.hypot(s.b.x - this.ball.x, s.b.y - this.ball.y) > 180) {
+      if (typeof this.ball._tx !== "number" || Math.hypot(s.b.x - this.ball.x, s.b.y - this.ball.y) > 160) {
         this.ball.x = s.b.x; this.ball.y = s.b.y;
       }
-      this.ball._tx = s.b.x; this.ball._ty = s.b.y; this.ball.rot = s.b.rot || 0;
+      this.ball._tx = s.b.x; this.ball._ty = s.b.y;
+      this.ball.vx = s.b.vx || 0; this.ball.vy = s.b.vy || 0;
+      this.ball.rot = s.b.rot || 0;
       if (s.b.fi > 0.1) this.trail.push({ x: this.ball.x, y: this.ball.y, r: this.ball.r * 0.85, life: 0.2 });
     }
     if (typeof s.tl === "number") this.timeLeft = s.tl;

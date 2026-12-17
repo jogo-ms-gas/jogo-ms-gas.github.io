@@ -18,6 +18,12 @@ window.NetLobby = {
   _lastStateSend: 0,
   _lastInputSend: 0,
   _lastInputSig: "",
+  _p2pRetryTimer: null,
+
+  getTransportLabel() {
+    if (this.p2pConn && this.p2pConn.open) return "🟢 P2P DIRETO";
+    return "🟡 NUVEM";
+  },
 
   ensureDB() {
     if (this.db) return this.db;
@@ -64,16 +70,29 @@ window.NetLobby = {
       if (role === "host") {
         peer.on("connection", (conn) => bindConn(conn));
       } else {
-        peer.on("open", () => {
-          const conn = peer.connect(hostPeerId, { reliable: false });
-          bindConn(conn);
-        });
+        let tries = 0;
+        const tryConnect = () => {
+          if (!this.roomCode || this.role !== "guest" || (this.p2pConn && this.p2pConn.open)) return;
+          tries += 1;
+          try {
+            const conn = peer.connect(hostPeerId, { reliable: false });
+            bindConn(conn);
+          } catch (_) {}
+          if (tries < 4) {
+            this._p2pRetryTimer = setTimeout(tryConnect, 2500);
+          }
+        };
+        peer.on("open", tryConnect);
       }
       peer.on("error", () => {});
     } catch (_) {}
   },
 
   closeP2P() {
+    if (this._p2pRetryTimer) {
+      clearTimeout(this._p2pRetryTimer);
+      this._p2pRetryTimer = null;
+    }
     if (this.p2pConn) {
       try { this.p2pConn.close(); } catch (_) {}
       this.p2pConn = null;
@@ -234,8 +253,8 @@ window.NetLobby = {
       return;
     }
 
-    // Via WebSocket persistente do Firebase (sem handshake HTTP!)
-    if (now - this._lastStateSend < 22) return;
+    // Via WebSocket persistente do Firebase (cadência estável ~28 Hz para não enfileirar)
+    if (now - this._lastStateSend < 35) return;
     this._lastStateSend = now;
     const db = this.ensureDB();
     if (db) db.ref(`rooms/${this.roomCode}/state`).set(stateObj);

@@ -360,6 +360,10 @@
     touchJumpBtn.classList.toggle("hidden", !isArcade);
     touchAct2Btn.classList.toggle("hidden", !isArcade);
 
+    if (window.NetLobby && window.NetLobby.roomCode && (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY || coopRole)) {
+      zoneBadgeEl.textContent = window.NetLobby.getTransportLabel();
+    }
+
     if (gameState === STATE.FIGHT) {
       touchActionBtn.innerHTML = "SOCO<br><small>ESPAÇO</small>";
       touchAct2Btn.textContent = "CHUTE";
@@ -1645,6 +1649,10 @@
       return;
     }
 
+    if (window.NetLobby && window.NetLobby.roomCode && (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY || coopRole)) {
+      zoneBadgeEl.textContent = window.NetLobby.getTransportLabel();
+    }
+
     if (gameState === STATE.FIGHT) {
       if (arcadeExtraInput.jumpBuf > 0) arcadeExtraInput.jumpBuf = Math.max(0, arcadeExtraInput.jumpBuf - dt);
       if (arcadeExtraInput.act1Buf > 0) arcadeExtraInput.act1Buf = Math.max(0, arcadeExtraInput.act1Buf - dt);
@@ -1868,6 +1876,10 @@
       window.DriveMinigame.draw(ctx);
       ctx.restore();
       return;
+    }
+
+    if (window.NetLobby && window.NetLobby.roomCode && (gameState === STATE.FIGHT || gameState === STATE.SOCCER || gameState === STATE.FOOTVOLLEY || coopRole)) {
+      zoneBadgeEl.textContent = window.NetLobby.getTransportLabel();
     }
 
     if (gameState === STATE.FIGHT) {
